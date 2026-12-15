@@ -92,6 +92,7 @@ public static class ServiceCollectionExtensions
         RegisterTypedClient<IVerseOfTheDayClient, VerseOfTheDayClient>(services);
         RegisterTypedClient<IPermissionClient, PermissionClient>(services, PermissionClientName);
         RegisterTypedClient<ISearchClient, SearchClient>(services);
+        RegisterTypedClient<IVideoClient, VideoClient>(services);
         return services;
     }
 
@@ -141,6 +142,7 @@ public static class ServiceCollectionExtensions
         RegisterTypedClient<IVerseOfTheDayClient, VerseOfTheDayClient>(services);
         RegisterTypedClient<IPermissionClient, PermissionClient>(services, PermissionClientName);
         RegisterTypedClient<ISearchClient, SearchClient>(services);
+        RegisterTypedClient<IVideoClient, VideoClient>(services);
 
         return services;
     }

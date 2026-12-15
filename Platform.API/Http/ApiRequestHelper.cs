@@ -70,6 +70,16 @@ internal static class ApiRequestHelper
 
         await EnsureSuccessAsync(response, relativeUrl, logger, cancellationToken).ConfigureAwait(false);
 
+        // Several list endpoints (videos, organizations, playlists, audio Bibles) return
+        // 204 No Content with an empty body for "no matches" or "paged past the end".
+        // An empty body isn't valid JSON, so map it to default and let each client apply its
+        // existing null fallback (e.g. an empty PagedResult) instead of surfacing a JsonException.
+        if (response.StatusCode == System.Net.HttpStatusCode.NoContent)
+        {
+            logger.LogDebug("API request to '{Url}' returned 204 No Content.", relativeUrl);
+            return default;
+        }
+
         return await response.Content
             .ReadFromJsonAsync<T>(cancellationToken: cancellationToken)
             .ConfigureAwait(false);

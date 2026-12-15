@@ -23,6 +23,7 @@ var organizationClient = host.Services.GetRequiredService<IOrganizationClient>()
 var imageClient = host.Services.GetRequiredService<IImageClient>();
 var verseOfTheDayClient = host.Services.GetRequiredService<IVerseOfTheDayClient>();
 var searchClient = host.Services.GetRequiredService<ISearchClient>();
+var videoClient = host.Services.GetRequiredService<IVideoClient>();
 
 Console.WriteLine("Bible Platform SDK - Console Sample");
 Console.WriteLine("====================================");
@@ -79,4 +80,12 @@ Console.WriteLine($"\nFound {searchResult.Verses.Count} verse(s) matching 'love'
 foreach (var verse in searchResult.Verses)
 {
     Console.WriteLine($"  {verse.Reference}");
+}
+
+// An app with no video licenses gets an empty page (the API's 204 No Content), not an error.
+var videos = await videoClient.GetVideosAsync(languageRanges: ["en"], pageSize: 3);
+Console.WriteLine($"\nFirst {videos.Data.Count} licensed video(s):");
+foreach (var video in videos.Data)
+{
+    Console.WriteLine($"  {video.Title ?? "(untitled)"} ({video.Runtime?.ToString() ?? "?"}s)");
 }

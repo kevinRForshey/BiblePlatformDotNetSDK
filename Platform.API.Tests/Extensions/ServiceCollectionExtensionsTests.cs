@@ -124,6 +124,13 @@ public sealed class ServiceCollectionExtensionsTests
     }
 
     [Fact]
+    public void AddBibleApiClients_RegistersIVideoClient()
+    {
+        var sp = BuildProvider(withOAuth: false);
+        sp.GetRequiredService<IVideoClient>().Should().NotBeNull();
+    }
+
+    [Fact]
     public void AddBibleApiClients_RegistersIUsfmReferenceService_AsSingleton()
     {
         var sp = BuildProvider(withOAuth: false);
@@ -270,6 +277,7 @@ public sealed class ServiceCollectionExtensionsTests
         sp.GetRequiredService<IVerseOfTheDayClient>().Should().NotBeNull();
         sp.GetRequiredService<IPermissionClient>().Should().NotBeNull();
         sp.GetRequiredService<ISearchClient>().Should().NotBeNull();
+        sp.GetRequiredService<IVideoClient>().Should().NotBeNull();
     }
 
     private static IConfiguration BuildConfiguration(string appKey) =>

@@ -7,6 +7,14 @@ git tags (see `README.md` — "Versioning & Releases").
 ## [Unreleased]
 
 ### Added
+- `IVideoClient` — the Videos category (`GET /v1/videos`, `GET /v1/videos/{video_id}`), the first
+  of the platform-parity gaps identified against the published API reference (search-videos,
+  organization playlists, audio Bibles, and notes are still outstanding). Filters by organization,
+  playlist, language, and runtime; `runtime_ranges[]` is modeled as a `VideoRuntimeRange` type so
+  the malformed ranges the API rejects with 400 can't be constructed. New models: `Video`,
+  `VideoThumbnail`, `VideoOrientation` (unrecognized values map to `Unknown` rather than failing
+  deserialization), and `PlaybackSource` (shared with the upcoming audio Bibles client). Ships
+  client-only, per `docs/adr/0006-no-services-wrapper-for-newer-categories.md`.
 - `specs/` — versioned, verified records of the platform's actual wire contract (as opposed to
   `docs/adr/`'s records of decisions this repo made), starting with
   `0001-oauth-signin-and-data-exchange.md`. Added in response to the `requested_permissions[]`
@@ -101,6 +109,13 @@ git tags (see `README.md` — "Versioning & Releases").
   the "Enforce coverage floor" step in `.github/workflows/ci.yml`.
 
 ### Fixed
+- `ApiRequestHelper.GetJsonAsync` threw `JsonException` ("The input does not contain any JSON
+  tokens") on a `204 No Content` response, because it tried to deserialize the empty body. The
+  platform documents 204 for "no matches / paged past the end" on several list endpoints
+  (organizations today; videos, playlists, and audio Bibles next), so a perfectly normal empty
+  result surfaced as a crash. A 204 now deserializes to `default`, so list methods return an
+  empty page through their existing null fallback, and single-resource methods throw
+  `BibleEmptyResponseException` as they already did for a null body.
 - `CachingBibleClient.GetIndexAsync` (backing `GetBooksAsync`/`GetChaptersAsync`/`GetVersesAsync`)
   was wired to `BibleCacheOptions.VersionsTtl` instead of `BooksTtl`, making `BooksTtl` dead
   config. Found via mutation testing — both caching decorators had zero test coverage before this.
