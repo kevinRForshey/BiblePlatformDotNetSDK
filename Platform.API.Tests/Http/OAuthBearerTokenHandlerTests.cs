@@ -117,6 +117,29 @@ public sealed class OAuthBearerTokenHandlerTests
     }
 
     [Fact]
+    public async Task SendAsync_RefreshesAgain_WhenPreviousRefreshCompletedSynchronously()
+    {
+        // Regression: a refresh that completes before the handler stores its task used to leave
+        // that completed task cached forever, so the second expired-token request never refreshed.
+        var expiredToken = new OAuthTokenResponse
+        {
+            AccessToken = "old-access", RefreshToken = "ref-tok",
+            ExpiresIn = 10, ReceivedAt = DateTimeOffset.UtcNow.AddSeconds(-100)
+        };
+
+        var oAuthMock = new Mock<IBibleOAuthClient>();
+        oAuthMock.Setup(c => c.RefreshTokenAsync(It.IsAny<CancellationToken>()))
+                 .ReturnsAsync(FreshToken("refreshed-access"));
+
+        var (_, httpClient) = BuildPipeline(expiredToken, oAuthMock.Object);
+
+        await httpClient.GetAsync("/test");
+        await httpClient.GetAsync("/test");
+
+        oAuthMock.Verify(c => c.RefreshTokenAsync(It.IsAny<CancellationToken>()), Times.Exactly(2));
+    }
+
+    [Fact]
     public async Task SendAsync_LogsDebugMessage_WhenTokenIsExpired()
     {
         var expiredToken = new OAuthTokenResponse

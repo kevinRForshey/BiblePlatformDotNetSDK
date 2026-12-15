@@ -87,24 +87,24 @@ internal sealed class OAuthBearerTokenHandler : DelegatingHandler
     /// </remarks>
     private Task<OAuthTokenResponse> GetOrStartRefreshAsync()
     {
+        // Join a refresh that is still in flight; otherwise start a new one. A completed task is
+        // never reused, so there is no "clear when done" step to race with. An earlier version
+        // cleared the field in a finally block, but when a refresh completed before the
+        // assignment below ran, the clear happened first and the completed task was then stored
+        // permanently, so every later expired-token request reused that stale result.
         lock (_refreshGate)
         {
-            return _refreshTask ??= RefreshAndClearAsync();
+            if (_refreshTask is null || _refreshTask.IsCompleted)
+            {
+                _refreshTask = RefreshAsync();
+            }
+
+            return _refreshTask;
         }
     }
 
-    private async Task<OAuthTokenResponse> RefreshAndClearAsync()
-    {
-        try
-        {
-            return await _oAuthClient.RefreshTokenAsync(CancellationToken.None).ConfigureAwait(false);
-        }
-        finally
-        {
-            lock (_refreshGate)
-            {
-                _refreshTask = null;
-            }
-        }
-    }
+    // Async wrapper so a synchronous throw from the OAuth client surfaces through the
+    // returned task (caught by SendAsync) instead of escaping while the lock is held.
+    private async Task<OAuthTokenResponse> RefreshAsync() =>
+        await _oAuthClient.RefreshTokenAsync(CancellationToken.None).ConfigureAwait(false);
 }
