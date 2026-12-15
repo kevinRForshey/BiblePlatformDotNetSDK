@@ -124,6 +124,27 @@ public sealed class ServiceCollectionExtensionsTests
     }
 
     [Fact]
+    public void AddBibleApiClients_RegistersIVideoClient()
+    {
+        var sp = BuildProvider(withOAuth: false);
+        sp.GetRequiredService<IVideoClient>().Should().NotBeNull();
+    }
+
+    [Fact]
+    public void AddBibleApiClients_RegistersIAudioBibleClient()
+    {
+        var sp = BuildProvider(withOAuth: false);
+        sp.GetRequiredService<IAudioBibleClient>().Should().NotBeNull();
+    }
+
+    [Fact]
+    public void AddBibleApiClients_RegistersINoteClient()
+    {
+        var sp = BuildProvider(withOAuth: false);
+        sp.GetRequiredService<INoteClient>().Should().NotBeNull();
+    }
+
+    [Fact]
     public void AddBibleApiClients_RegistersIUsfmReferenceService_AsSingleton()
     {
         var sp = BuildProvider(withOAuth: false);
@@ -270,6 +291,9 @@ public sealed class ServiceCollectionExtensionsTests
         sp.GetRequiredService<IVerseOfTheDayClient>().Should().NotBeNull();
         sp.GetRequiredService<IPermissionClient>().Should().NotBeNull();
         sp.GetRequiredService<ISearchClient>().Should().NotBeNull();
+        sp.GetRequiredService<IVideoClient>().Should().NotBeNull();
+        sp.GetRequiredService<IAudioBibleClient>().Should().NotBeNull();
+        sp.GetRequiredService<INoteClient>().Should().NotBeNull();
     }
 
     private static IConfiguration BuildConfiguration(string appKey) =>
@@ -420,6 +444,38 @@ public sealed class ServiceCollectionExtensionsTests
 
         capturingHandler.LastRequest!.Headers.Authorization.Should().NotBeNull();
         capturingHandler.LastRequest.Headers.Authorization!.Scheme.Should().Be("Bearer");
+        capturingHandler.LastRequest.Headers.Authorization!.Parameter.Should().Be("live-access-token");
+    }
+
+    [Fact]
+    public async Task AddBibleOAuth_AttachesBearerToken_ToLiveNoteClientRequest()
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddBibleApiClients(o => o.AppKey = "test-key");
+        services.AddBibleOAuth(o =>
+        {
+            o.ClientId = "test-client";
+            o.RedirectUri = new Uri("https://localhost/callback");
+        });
+
+        var capturingHandler = new CapturingHandler(responseBody: """{"data":[]}""");
+        services.AddHttpClient(ServiceCollectionExtensions.NoteClientName)
+            .ConfigurePrimaryHttpMessageHandler(() => capturingHandler);
+
+        var sp = services.BuildServiceProvider();
+
+        var tokenProvider = sp.GetRequiredService<ITokenProvider>();
+        await tokenProvider.StoreTokenAsync(new OAuthTokenResponse
+        {
+            AccessToken = "live-access-token",
+            ExpiresIn = 3600,
+            ReceivedAt = DateTimeOffset.UtcNow
+        });
+
+        await sp.GetRequiredService<INoteClient>().GetNotesAsync();
+
+        capturingHandler.LastRequest!.Headers.Authorization!.Scheme.Should().Be("Bearer");
         capturingHandler.LastRequest.Headers.Authorization!.Parameter.Should().Be("live-access-token");
     }
 

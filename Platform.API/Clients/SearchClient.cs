@@ -4,6 +4,7 @@ using Platform.API.Exceptions;
 using Platform.API.Http;
 using Platform.API.Models;
 
+using System.Globalization;
 using System.Text;
 
 namespace Platform.API.Clients;
@@ -159,14 +160,66 @@ internal sealed class SearchClient(HttpClient httpClient, ILogger<SearchClient> 
             $"The image search for query '{query}' returned an empty response.");
     }
 
+    /// <inheritdoc />
+    public async Task<VideoSearchResult> SearchVideosAsync(
+        string query,
+        IReadOnlyList<string>? organizationIds = null,
+        string? pageToken = null,
+        int? pageSize = null,
+        string? acceptLanguage = null,
+        CancellationToken cancellationToken = default)
+    {
+        RequireQuery(query);
+
+        if (pageToken is not null && string.IsNullOrWhiteSpace(pageToken))
+            throw new ArgumentException("Page token cannot be empty or whitespace.", nameof(pageToken));
+
+        if (pageSize is <= 0)
+            throw new ArgumentOutOfRangeException(nameof(pageSize), pageSize, "Page size must be greater than zero.");
+
+        var sb = new StringBuilder("/v1/search-videos");
+        var hasQuery = false;
+        AppendValue(sb, ref hasQuery, "query", query);
+        AppendArray(sb, ref hasQuery, "organization_ids[]", organizationIds);
+        AppendValue(sb, ref hasQuery, "page_token", pageToken);
+
+        if (pageSize.HasValue)
+            AppendValue(sb, ref hasQuery, "page_size", pageSize.Value.ToString(CultureInfo.InvariantCulture));
+
+        logger.LogDebug("Searching videos for query '{Query}'.", query);
+
+        var result = await ApiRequestHelper.GetJsonAsync<VideoSearchResult>(
+                httpClient, sb.ToString(), logger, cancellationToken,
+                request => ApplyAcceptLanguage(request, acceptLanguage))
+            .ConfigureAwait(false);
+
+        // A paged, license-filtered search: "nothing matched / no licenses / past the end" is a
+        // normal outcome (possibly a 204), so return an empty page rather than throwing.
+        var page = result ?? new VideoSearchResult();
+        logger.LogDebug("Fetched {Count} video search result(s) from API.", page.Videos.Count);
+        return page;
+    }
+
     // -------------------------------------------------------------------------
     // Private helpers
     // -------------------------------------------------------------------------
+
+    /// <summary>The documented maximum length of <c>query</c> on every search endpoint except search-queries.</summary>
+    private const int MaxQueryLength = 100;
 
     private static void RequireQuery(string query)
     {
         if (string.IsNullOrWhiteSpace(query))
             throw new ArgumentException("Query is required.", nameof(query));
+
+        if (query.Length > MaxQueryLength)
+            throw new ArgumentException($"Query cannot be longer than {MaxQueryLength} characters.", nameof(query));
+    }
+
+    private static void ApplyAcceptLanguage(HttpRequestMessage request, string? acceptLanguage)
+    {
+        if (!string.IsNullOrWhiteSpace(acceptLanguage))
+            request.Headers.AcceptLanguage.ParseAdd(acceptLanguage);
     }
 
     private static void RequireBibleId(int bibleId)

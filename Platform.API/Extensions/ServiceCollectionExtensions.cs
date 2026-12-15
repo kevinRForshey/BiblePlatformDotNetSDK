@@ -44,6 +44,16 @@ public static class ServiceCollectionExtensions
     internal const string PermissionClientName = nameof(PermissionClient);
 
     /// <summary>
+    /// The named-HttpClient registration name used for <see cref="NoteClient"/>'s pipeline.
+    /// </summary>
+    /// <remarks>
+    /// Mirrors <see cref="HighlightClientName"/>: <see cref="AddBibleOAuth"/> appends
+    /// <see cref="OAuthBearerTokenHandler"/> onto this same named client, since notes belong to the
+    /// signed-in user and every notes call requires a bearer token.
+    /// </remarks>
+    internal const string NoteClientName = nameof(NoteClient);
+
+    /// <summary>
     /// Registers the Platform API clients (<see cref="IBibleClient"/>,
     /// <see cref="IPassageClient"/>, and <see cref="IHighlightClient"/>) and their
     /// supporting infrastructure with the dependency-injection container.
@@ -92,6 +102,9 @@ public static class ServiceCollectionExtensions
         RegisterTypedClient<IVerseOfTheDayClient, VerseOfTheDayClient>(services);
         RegisterTypedClient<IPermissionClient, PermissionClient>(services, PermissionClientName);
         RegisterTypedClient<ISearchClient, SearchClient>(services);
+        RegisterTypedClient<IVideoClient, VideoClient>(services);
+        RegisterTypedClient<IAudioBibleClient, AudioBibleClient>(services);
+        RegisterTypedClient<INoteClient, NoteClient>(services, NoteClientName);
         return services;
     }
 
@@ -141,6 +154,9 @@ public static class ServiceCollectionExtensions
         RegisterTypedClient<IVerseOfTheDayClient, VerseOfTheDayClient>(services);
         RegisterTypedClient<IPermissionClient, PermissionClient>(services, PermissionClientName);
         RegisterTypedClient<ISearchClient, SearchClient>(services);
+        RegisterTypedClient<IVideoClient, VideoClient>(services);
+        RegisterTypedClient<IAudioBibleClient, AudioBibleClient>(services);
+        RegisterTypedClient<INoteClient, NoteClient>(services, NoteClientName);
 
         return services;
     }
@@ -196,13 +212,16 @@ public static class ServiceCollectionExtensions
             .AddHttpMessageHandler<OutboundRateLimitingHandler>()
             .AddStandardResilienceHandler();
 
-        // Append OAuthBearerTokenHandler to IHighlightClient's and IPermissionClient's existing
+        // Append OAuthBearerTokenHandler to IHighlightClient's, IPermissionClient's, and INoteClient's existing
         // pipelines (AppKeyDelegatingHandler was already added by AddBibleApiClients).
         // AddBibleApiClients MUST be called first.
         services.AddHttpClient(HighlightClientName)
             .AddHttpMessageHandler<OAuthBearerTokenHandler>();
 
         services.AddHttpClient(PermissionClientName)
+            .AddHttpMessageHandler<OAuthBearerTokenHandler>();
+
+        services.AddHttpClient(NoteClientName)
             .AddHttpMessageHandler<OAuthBearerTokenHandler>();
 
         return services;

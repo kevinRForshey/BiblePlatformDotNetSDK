@@ -4,6 +4,7 @@ using Platform.API.Exceptions;
 using Platform.API.Http;
 using Platform.API.Models;
 
+using System.Globalization;
 using System.Text;
 
 namespace Platform.API.Clients;
@@ -40,6 +41,31 @@ internal sealed class OrganizationClient(HttpClient httpClient, ILogger<Organiza
     }
 
     /// <inheritdoc />
+    public async Task<PagedResult<Organization>> GetOrganizationsAsync(
+        OrganizationsQuery query,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        ListQuery.ValidatePaging(query.PageToken, query.PageSize, query.ReturnAll, query.Fields);
+
+        var url = new ListQuery("/v1/organizations")
+            .AddEach("bible_ids[]", query.BibleIds?.Select(id => id.ToString(CultureInfo.InvariantCulture)))
+            .AddPaging(query.Fields, query.PageToken, query.PageSize, query.ReturnAll)
+            .ToString();
+
+        logger.LogDebug("Fetching organizations (pageToken={PageToken}).", query.PageToken);
+
+        var result = await ApiRequestHelper.GetJsonAsync<PagedResult<Organization>>(
+                httpClient, url, logger, cancellationToken,
+                request => ApplyAcceptLanguage(request, query.AcceptLanguage))
+            .ConfigureAwait(false);
+
+        var list = result ?? new PagedResult<Organization>();
+        logger.LogDebug("Fetched {Count} organization(s) from API.", list.Data.Count);
+        return list;
+    }
+
+    /// <inheritdoc />
     public async Task<Organization> GetOrganizationAsync(
         string organizationId,
         string? acceptLanguage = null,
@@ -51,7 +77,7 @@ internal sealed class OrganizationClient(HttpClient httpClient, ILogger<Organiza
         logger.LogDebug("Fetching organization {OrganizationId}.", organizationId);
 
         var result = await ApiRequestHelper.GetJsonAsync<Organization>(
-                httpClient, $"/v1/organizations/{organizationId}", logger, cancellationToken,
+                httpClient, $"/v1/organizations/{Uri.EscapeDataString(organizationId)}", logger, cancellationToken,
                 request => ApplyAcceptLanguage(request, acceptLanguage))
             .ConfigureAwait(false);
 
@@ -89,9 +115,72 @@ internal sealed class OrganizationClient(HttpClient httpClient, ILogger<Organiza
         return list;
     }
 
+    /// <inheritdoc />
+    public async Task<PagedResult<Playlist>> GetOrganizationPlaylistsAsync(
+        string organizationId,
+        OrganizationPlaylistsQuery? query = null,
+        CancellationToken cancellationToken = default)
+    {
+        RequireOrganizationId(organizationId);
+        query ??= new OrganizationPlaylistsQuery();
+        ListQuery.ValidatePaging(query.PageToken, query.PageSize, query.ReturnAll, query.Fields);
+
+        var url = new ListQuery($"/v1/organizations/{Uri.EscapeDataString(organizationId)}/playlists")
+            .AddPaging(query.Fields, query.PageToken, query.PageSize, query.ReturnAll)
+            .ToString();
+
+        logger.LogDebug("Fetching playlists for organization {OrganizationId} (pageToken={PageToken}).", organizationId, query.PageToken);
+
+        var result = await ApiRequestHelper.GetJsonAsync<PagedResult<Playlist>>(
+                httpClient, url, logger, cancellationToken,
+                request => ApplyAcceptLanguage(request, query.AcceptLanguage))
+            .ConfigureAwait(false);
+
+        // 204 (nothing licensed / nothing in the requested languages / past the end) is a normal outcome.
+        var list = result ?? new PagedResult<Playlist>();
+        logger.LogDebug("Fetched {Count} playlist(s) for organization {OrganizationId}.", list.Data.Count, organizationId);
+        return list;
+    }
+
+    /// <inheritdoc />
+    public async Task<Playlist> GetOrganizationPlaylistAsync(
+        string organizationId,
+        int playlistId,
+        string? acceptLanguage = null,
+        CancellationToken cancellationToken = default)
+    {
+        RequireOrganizationId(organizationId);
+
+        if (playlistId <= 0)
+            throw new ArgumentOutOfRangeException(nameof(playlistId), playlistId, "Playlist id must be greater than zero.");
+
+        logger.LogDebug("Fetching playlist {PlaylistId} for organization {OrganizationId}.", playlistId, organizationId);
+
+        var url = string.Create(
+            CultureInfo.InvariantCulture,
+            $"/v1/organizations/{Uri.EscapeDataString(organizationId)}/playlists/{playlistId}");
+
+        var result = await ApiRequestHelper.GetJsonAsync<Playlist>(
+                httpClient, url, logger, cancellationToken,
+                request => ApplyAcceptLanguage(request, acceptLanguage))
+            .ConfigureAwait(false);
+
+        var playlist = result ?? throw new BibleEmptyResponseException(
+            $"Playlist {playlistId} for organization '{organizationId}' was not found or returned an empty response.");
+
+        logger.LogDebug("Fetched playlist {PlaylistId} for organization {OrganizationId}.", playlistId, organizationId);
+        return playlist;
+    }
+
     // -------------------------------------------------------------------------
     // Private helpers
     // -------------------------------------------------------------------------
+
+    private static void RequireOrganizationId(string organizationId)
+    {
+        if (string.IsNullOrWhiteSpace(organizationId))
+            throw new ArgumentException("Organization id is required.", nameof(organizationId));
+    }
 
     private static void ApplyAcceptLanguage(HttpRequestMessage request, string? acceptLanguage)
     {

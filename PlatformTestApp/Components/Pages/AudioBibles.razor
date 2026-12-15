@@ -1,0 +1,288 @@
+@page "/audio"
+@using Platform.API.Clients
+@rendermode InteractiveServer
+@implements IAsyncDisposable
+@inject IAudioBibleClient AudioBibleClient
+@inject IJSRuntime JS
+
+<PageTitle>Audio Bibles — Bible Platform SDK sample app</PageTitle>
+
+<div class="demo-page">
+    <DemoHeader Tag="IAudioBibleClient" Title="Audio Bibles">
+        Playable recordings from <code>GetAudioBiblesAsync(AudioBiblesQuery)</code>, then a recording's books
+        (<code>GetAudioBibleBooksAsync</code>) and a chapter's audio (<code>GetAudioBibleChapterAsync</code>).
+        When the recording has verse timings, the verse being read is highlighted, and any verse can be
+        jumped to or played on its own.
+    </DemoHeader>
+
+    <div class="demo-body">
+        <section class="demo-card">
+            <form class="demo-form" @onsubmit="SearchAsync" @onsubmit:preventDefault>
+                <div class="demo-field">
+                    <label for="lang">Language ranges</label>
+                    <input id="lang" class="demo-input" @bind="_languageRanges" />
+                </div>
+                <div class="demo-field">
+                    <label for="bible">Text Bible id</label>
+                    <input id="bible" class="demo-input" type="number" min="1" @bind="_bibleId" placeholder="any" />
+                </div>
+                <div class="demo-field demo-field--wide">
+                    <label for="stable">Stable ids</label>
+                    <input id="stable" class="demo-input" @bind="_stableIds" placeholder="comma-separated (max 50)" />
+                </div>
+                <button class="demo-btn" type="submit" disabled="@_loading">List recordings</button>
+            </form>
+        </section>
+
+        <DemoError Error="_error" />
+
+        <div class="demo-split">
+            @if (_page is not null)
+            {
+                <section class="demo-card">
+                    <h2>@_recordings.Count recording(s)</h2>
+                    <ul class="demo-list">
+                        @foreach (var a in _recordings)
+                        {
+                            <li>
+                                <button type="button" class="demo-list-item demo-list-item--button @(a.Id == _selected?.Id ? "demo-list-item--active" : "")"
+                                        @onclick="() => OpenRecordingAsync(a)">
+                                    <span>
+                                        @a.Title
+                                        <span class="demo-muted">@a.LanguageTag@(a.Dramatized ? " · dramatized" : "")@(a.HasTimings ? " · verse timings" : "")</span>
+                                    </span>
+                                </button>
+                            </li>
+                        }
+                    </ul>
+                    <EmptyOrMore Count="_recordings.Count" HasMore="_page.NextPageToken is not null" Loading="_loading" OnMore="MoreAsync" />
+                </section>
+            }
+
+            @if (_selected is not null)
+            {
+                <section class="demo-card">
+                    <h2>@_selected.Title</h2>
+                    <table class="demo-table">
+                        <tbody>
+                            <tr><th>Id</th><td><span class="demo-code">@_selected.Id</span> <span class="demo-muted">(per-response; don't store)</span></td></tr>
+                            <tr><th>Stable id</th><td><span class="demo-code">@_selected.StableId</span> <span class="demo-muted">(persist this one)</span></td></tr>
+                            <tr><th>Text Bibles</th><td>@string.Join(", ", _selected.BibleIds)</td></tr>
+                            @if (_selected.Copyright is not null)
+                            {
+                                <tr><th>Copyright</th><td>@_selected.Copyright</td></tr>
+                            }
+                        </tbody>
+                    </table>
+
+                    <div class="demo-form" style="margin-top: 0.75rem">
+                        <div class="demo-field">
+                            <label for="book">Book</label>
+                            <select id="book" value="@_book?.Usfm" @onchange="OnBookChanged">
+                                @foreach (var b in _books) { <option value="@b.Usfm">@b.Title</option> }
+                            </select>
+                        </div>
+                    </div>
+
+                    @if (_book is not null)
+                    {
+                        <h3>Chapters</h3>
+                        <div class="demo-chips">
+                            @foreach (var c in _book.Chapters)
+                            {
+                                <button type="button" class="demo-chip @(_chapter?.PassageId == c.Usfm ? "demo-chip--active" : "")"
+                                        @onclick="() => OpenChapterAsync(c.Number.ToString())">@c.Number</button>
+                            }
+                        </div>
+                    }
+
+                    @if (_chapter is not null)
+                    {
+                        <h3>@_chapter.PassageId <span class="demo-muted">· @TimeSpan.FromMilliseconds(_chapter.DurationMs).ToString(@"m\:ss")</span></h3>
+                        var source = MediaSource.Playable(_chapter.PlaybackSources);
+                        @if (source is not null)
+                        {
+                            <audio @ref="_audio" @key="_chapter.Id" class="demo-media" style="max-height: none" controls preload="metadata" src="@source.Url"></audio>
+                        }
+                        else
+                        {
+                            <p class="demo-muted">No playback sources for this chapter.</p>
+                        }
+
+                        @if (_chapter.Timings is { Count: > 0 } timings)
+                        {
+                            <ul class="demo-list" style="margin-top: 0.75rem; max-height: 22rem; overflow-y: auto">
+                                @foreach (var t in timings)
+                                {
+                                    var current = _positionMs >= t.StartMs && _positionMs < t.EndMs;
+                                    <li class="demo-list-item @(current ? "demo-list-item--active" : "")">
+                                        <span>@t.PassageId <span class="demo-muted">@FormatMs(t.StartMs)–@FormatMs(t.EndMs)</span></span>
+                                        <span class="demo-actions">
+                                            <button class="demo-btn demo-btn--ghost demo-btn--sm" @onclick="() => SeekAsync(t.StartMs)">Jump</button>
+                                            <button class="demo-btn demo-btn--ghost demo-btn--sm" @onclick="() => PlayVerseAsync(t)">Play verse</button>
+                                        </span>
+                                    </li>
+                                }
+                            </ul>
+                        }
+                        else
+                        {
+                            <p class="demo-muted">This recording has no verse timings, so verses can't be highlighted or played on their own.</p>
+                        }
+                    }
+                </section>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    private string _languageRanges = "en";
+    private int? _bibleId;
+    private string _stableIds = string.Empty;
+
+    private AudioBiblesQuery? _query;
+    private PagedResult<AudioBible>? _page;
+    private readonly List<AudioBible> _recordings = [];
+
+    private AudioBible? _selected;
+    private IReadOnlyList<IndexBook> _books = [];
+    private IndexBook? _book;
+    private AudioChapter? _chapter;
+    private int _positionMs = -1;
+
+    private ElementReference _audio;
+    private IJSObjectReference? _module;
+    private DotNetObjectReference<AudioBibles>? _selfRef;
+    private string? _attachedChapterId;
+
+    private Exception? _error;
+    private bool _loading;
+
+    private static string FormatMs(int ms) => TimeSpan.FromMilliseconds(ms).ToString(@"m\:ss");
+
+    protected override Task OnInitializedAsync() => SearchAsync();
+
+    private Task SearchAsync()
+    {
+        _query = new AudioBiblesQuery
+        {
+            LanguageRanges = DemoInput.CommaList(_languageRanges),
+            BibleId = _bibleId,
+            StableIds = DemoInput.CommaList(_stableIds),
+            PageSize = 20,
+        };
+        _recordings.Clear();
+        return LoadAsync(_query);
+    }
+
+    private Task MoreAsync()
+        => _query is null || _page?.NextPageToken is null
+            ? Task.CompletedTask
+            : LoadAsync(_query with { PageToken = _page.NextPageToken });
+
+    private async Task LoadAsync(AudioBiblesQuery query)
+    {
+        _loading = true;
+        _error = null;
+        try
+        {
+            _page = await AudioBibleClient.GetAudioBiblesAsync(query);
+            _recordings.AddRange(_page.Data);
+        }
+        catch (Exception ex)
+        {
+            _error = ex;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task OpenRecordingAsync(AudioBible recording)
+    {
+        _error = null;
+        _selected = recording;
+        _books = [];
+        _book = null;
+        _chapter = null;
+        try
+        {
+            _books = await AudioBibleClient.GetAudioBibleBooksAsync(recording.Id);
+            _book = _books.FirstOrDefault();
+        }
+        catch (Exception ex)
+        {
+            _error = ex;
+        }
+    }
+
+    private void OnBookChanged(ChangeEventArgs e)
+    {
+        _book = _books.FirstOrDefault(b => b.Usfm == e.Value?.ToString());
+        _chapter = null;
+    }
+
+    private async Task OpenChapterAsync(string chapterId)
+    {
+        if (_selected is null || _book is null) return;
+        _error = null;
+        _positionMs = -1;
+        try
+        {
+            _chapter = await AudioBibleClient.GetAudioBibleChapterAsync(_selected.Id, _book.Usfm, chapterId);
+        }
+        catch (Exception ex)
+        {
+            _error = ex;
+        }
+    }
+
+    // The <audio> element is recreated per chapter (@key), so re-attach the position listener after
+    // each render that shows a new chapter.
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (_chapter is null || _chapter.Id == _attachedChapterId || _audio.Context is null) return;
+
+        _module ??= await JS.InvokeAsync<IJSObjectReference>("import", "./js/audioPlayer.js");
+        _selfRef ??= DotNetObjectReference.Create(this);
+        await _module.InvokeVoidAsync("attach", _audio, _selfRef);
+        _attachedChapterId = _chapter.Id;
+    }
+
+    [JSInvokable]
+    public void OnPlaybackPosition(int ms)
+    {
+        _positionMs = ms;
+        StateHasChanged();
+    }
+
+    private async Task SeekAsync(int ms)
+    {
+        if (_module is not null)
+            await _module.InvokeVoidAsync("seek", _audio, ms);
+    }
+
+    private async Task PlayVerseAsync(AudioVerseTiming timing)
+    {
+        if (_module is not null)
+            await _module.InvokeVoidAsync("playRange", _audio, timing.StartMs, timing.EndMs);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_module is not null)
+        {
+            try
+            {
+                await _module.DisposeAsync();
+            }
+            catch (JSDisconnectedException)
+            {
+                // The circuit is already gone; nothing to clean up on the client.
+            }
+        }
+        _selfRef?.Dispose();
+    }
+}

@@ -1,0 +1,21 @@
+@* Footer for a paged result list: "No results." when empty, and a "Load more" button while the API
+   still returned a next-page token. Pages can hold fewer items than requested (or none) while a
+   token is still set, so "more" is driven by the token, never by the count. *@
+
+@if (Count == 0 && !Loading)
+{
+    <p class="demo-muted">No results@(HasMore ? " on this page" : "").</p>
+}
+@if (HasMore)
+{
+    <div class="demo-actions" style="margin-top: 0.75rem">
+        <button class="demo-btn demo-btn--ghost" disabled="@Loading" @onclick="OnMore">Load more</button>
+    </div>
+}
+
+@code {
+    [Parameter] public int Count { get; set; }
+    [Parameter] public bool HasMore { get; set; }
+    [Parameter] public bool Loading { get; set; }
+    [Parameter] public EventCallback OnMore { get; set; }
+}

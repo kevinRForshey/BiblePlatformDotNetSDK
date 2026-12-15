@@ -17,11 +17,14 @@ for parsing scripture references such as `Reference` and `VerseRange`.
 - `ILanguageClient` for language discovery and metadata.
 - `IFontClient` for font listing, metadata, and stylesheets.
 - `ILicenseClient` for Bible content licenses.
-- `IOrganizationClient` for publisher/organization metadata and their Bible versions.
+- `IOrganizationClient` for publisher/organization metadata, their Bible versions, and their video playlists.
 - `IImageClient` for verse-art image discovery and metadata.
 - `IVerseOfTheDayClient` for the platform's verse-of-the-day calendar.
+- `INoteClient` for the signed-in user's notes: list (filter by overlapping passage and/or Bible), get, create, partial update (`UpdateNoteRequest` with `Optional<T>` fields, so "leave as is" and "clear" differ), and delete (requires OAuth).
 - `IPermissionClient` for the permissions a signed-in user has granted to an app (requires OAuth).
-- `ISearchClient` for query suggestions and unified/topic/verse/image search.
+- `ISearchClient` for query suggestions and unified/topic/verse/image/video search.
+- `IAudioBibleClient` for playable audio Bible recordings: listing/lookup by Bible, language, or stable id; book/chapter structure; and per-chapter HLS/MP3 playback sources with per-verse timings.
+- `IVideoClient` for licensed video listings (filter by organization, playlist, language, runtime) and video metadata/playback sources.
 - `IBibleOAuthClient` for authorization-code + PKCE OAuth flow.
 - `ITokenProvider` (default: `InMemoryTokenProvider`) for token persistence.
 - Built-in `HttpClient` resilience and outbound rate limiting.
@@ -215,6 +218,22 @@ public sealed class VersionReader(IBibleClient bibleClient)
 }
 ```
 
+For the full set of `/v1/bibles` filters, pass a `BibleVersionsQuery`: several ordered language
+ranges (the API answers with the first that has any Bibles), `AllAvailable`, `LicenseId`, `Fields`,
+and `ReturnAll` (`page_size=*`, which the API allows only with 1-3 `Fields`):
+
+```csharp
+var ids = await bibleClient.GetVersionsAsync(new BibleVersionsQuery
+{
+    LanguageRanges = ["es-MX", "es", "en"],
+    Fields = ["id", "abbreviation"],
+    ReturnAll = true,
+}, ct);
+```
+
+`IOrganizationClient.GetOrganizationsAsync(OrganizationsQuery)` and
+`GetOrganizationPlaylistsAsync(id, OrganizationPlaylistsQuery)` take the same `Fields` / `ReturnAll` options.
+
 ### Get books, chapters, and verses for a version
 
 `GetBooksAsync`, `GetChaptersAsync`, and `GetVersesAsync` are all backed by a single cached call
@@ -311,7 +330,7 @@ Blazor Server prerender into the live interactive circuit.
 ## Exceptions
 
 - `BibleApiException` — the API returned a non-success HTTP response. Carries `StatusCode` and the raw `ResponseBody`.
-- `BibleEmptyResponseException` (derives from `BibleApiException`) — the HTTP call itself succeeded (`200 OK`), but the body was null, empty, or failed to deserialize into the expected type. Check for this type first (or catch it separately) rather than branching on `StatusCode`, since it doesn't carry a real wire-level error status.
+- `BibleEmptyResponseException` (derives from `BibleApiException`) — the HTTP call itself succeeded (`200 OK` or `204 No Content`), but a single-resource endpoint returned no usable body. List endpoints don't throw for this: a `204 No Content` (which the platform uses for "no matches" or "paged past the end") comes back as an empty page instead. Check for this type first (or catch it separately) rather than branching on `StatusCode`, since it doesn't carry a real wire-level error status.
 
 ## Troubleshooting
 

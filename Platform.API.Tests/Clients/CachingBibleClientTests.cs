@@ -10,6 +10,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 using Platform.API.Clients;
 using Platform.API.Configuration;
+using Platform.API.Models;
 using Platform.API.Tests.Fakes;
 
 using Xunit;
@@ -184,6 +185,55 @@ public sealed class CachingBibleClientTests
     // -------------------------------------------------------------------------
     // TTL wiring (which BibleCacheOptions value backs which cache entry)
     // -------------------------------------------------------------------------
+
+    [Fact]
+    public async Task GetVersionsAsync_Query_HitsInnerClientOnlyOnce_ForEquivalentQueries()
+    {
+        var handler = new FakeHttpMessageHandler(HttpStatusCode.OK, """{"data":[],"next_page_token":null}""");
+        var client = BuildClient(handler);
+
+        // Distinct list instances with the same contents must share a cache entry.
+        await client.GetVersionsAsync(new BibleVersionsQuery { LanguageRanges = ["es", "en"], LicenseId = 1 });
+        await client.GetVersionsAsync(new BibleVersionsQuery { LanguageRanges = ["es", "en"], LicenseId = 1 });
+
+        handler.RequestCount.Should().Be(1);
+    }
+
+    public static TheoryData<BibleVersionsQuery> QueriesDifferingFromBaseline => new()
+    {
+        new BibleVersionsQuery { LanguageRanges = ["en", "es"] },
+        new BibleVersionsQuery { LanguageRanges = ["es", "en"], AllAvailable = true },
+        new BibleVersionsQuery { LanguageRanges = ["es", "en"], LicenseId = 2 },
+        new BibleVersionsQuery { LanguageRanges = ["es", "en"], Fields = ["id"] },
+        new BibleVersionsQuery { LanguageRanges = ["es", "en"], PageToken = "t" },
+        new BibleVersionsQuery { LanguageRanges = ["es", "en"], PageSize = 3 },
+        new BibleVersionsQuery { LanguageRanges = ["es", "en"], Fields = ["id"], ReturnAll = true },
+    };
+
+    [Theory]
+    [MemberData(nameof(QueriesDifferingFromBaseline))]
+    public async Task GetVersionsAsync_Query_HitsInnerClientAgain_WhenAnyMemberDiffers(BibleVersionsQuery other)
+    {
+        var handler = new FakeHttpMessageHandler(HttpStatusCode.OK, """{"data":[],"next_page_token":null}""");
+        var client = BuildClient(handler);
+
+        await client.GetVersionsAsync(new BibleVersionsQuery { LanguageRanges = ["es", "en"] });
+        await client.GetVersionsAsync(other);
+
+        handler.RequestCount.Should().Be(2);
+    }
+
+    [Fact]
+    public async Task GetVersionsAsync_Query_UsesVersionsTtl()
+    {
+        var opts = new BibleCacheOptions { VersionsTtl = TimeSpan.FromMinutes(1) };
+        var (client, cache) = BuildClientWithFakeCache(
+            new FakeHttpMessageHandler(HttpStatusCode.OK, """{"data":[],"next_page_token":null}"""), opts);
+
+        await client.GetVersionsAsync(new BibleVersionsQuery { LanguageRanges = ["en"] });
+
+        cache.ExpirationFor("yv:versions-q:en:False::::False:").Should().Be(opts.VersionsTtl);
+    }
 
     [Fact]
     public async Task GetVersionsAsync_UsesVersionsTtl()

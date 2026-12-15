@@ -102,6 +102,30 @@ public sealed class ApiRequestHelperTests
         handler.LastRequest!.Headers.GetValues("Accept-Language").Should().ContainSingle().Which.Should().Be("es");
     }
 
+    [Fact]
+    public async Task GetJsonAsync_ReturnsDefault_WhenResponseIsNoContent()
+    {
+        // Several list endpoints (videos, organizations, playlists, audio Bibles) document
+        // 204 No Content for "no matches / paged past the end" — an empty body, not JSON.
+        var handler = new CapturingHandler(HttpStatusCode.NoContent);
+        using var httpClient = new HttpClient(handler) { BaseAddress = new Uri("https://api.youversion.com") };
+
+        var result = await ApiRequestHelper.GetJsonAsync<TestPayload>(httpClient, "/v1/test", NullLogger.Instance, CancellationToken.None);
+
+        result.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task GetJsonAsync_ReturnsDefault_WhenNoContentResponseHasEmptyJsonContent()
+    {
+        var handler = new CapturingHandler(HttpStatusCode.NoContent, string.Empty);
+        using var httpClient = new HttpClient(handler) { BaseAddress = new Uri("https://api.youversion.com") };
+
+        var result = await ApiRequestHelper.GetJsonAsync<TestPayload>(httpClient, "/v1/test", NullLogger.Instance, CancellationToken.None);
+
+        result.Should().BeNull();
+    }
+
     private sealed record TestPayload
     {
         public int Id { get; init; }

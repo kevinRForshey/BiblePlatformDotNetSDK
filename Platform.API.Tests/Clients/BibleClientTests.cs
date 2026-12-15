@@ -6,6 +6,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Platform.API.Clients;
 using Platform.API.Exceptions;
+using Platform.API.Models;
 using Platform.API.Tests.Fakes;
 using Xunit;
 
@@ -99,6 +100,163 @@ public sealed class BibleClientTests
         await client.GetVersionsAsync("en", pageSize: 5);
 
         handler.LastRequest!.RequestUri!.Query.Should().Contain("page_size=5");
+    }
+
+    // ── GetVersionsAsync(BibleVersionsQuery) ─────────────────────────────────
+
+    [Fact]
+    public async Task GetVersionsAsync_Query_SendsEveryLanguageRangeInOrder()
+    {
+        var handler = new FakeHttpMessageHandler(HttpStatusCode.OK, """{"data":[],"next_page_token":null}""");
+        var client = BuildClientFromHandler(handler);
+
+        await client.GetVersionsAsync(new BibleVersionsQuery { LanguageRanges = ["es-MX", "es", "en"] });
+
+        handler.LastRequest!.RequestUri!.PathAndQuery.Should()
+            .Be("/v1/bibles?language_ranges[]=es-MX&language_ranges[]=es&language_ranges[]=en");
+    }
+
+    [Fact]
+    public async Task GetVersionsAsync_Query_BuildsExpectedQueryString_WithEveryParameter()
+    {
+        var handler = new FakeHttpMessageHandler(HttpStatusCode.OK, """{"data":[],"next_page_token":null}""");
+        var client = BuildClientFromHandler(handler);
+
+        await client.GetVersionsAsync(new BibleVersionsQuery
+        {
+            LanguageRanges = ["*"],
+            AllAvailable = true,
+            LicenseId = 42,
+            Fields = ["id", "abbreviation"],
+            PageToken = "a/b",
+            PageSize = 20,
+        });
+
+        handler.LastRequest!.RequestUri!.PathAndQuery.Should().Be(
+            "/v1/bibles?language_ranges[]=%2A&all_available=true&license_id=42"
+            + "&fields[]=id&fields[]=abbreviation&page_token=a%2Fb&page_size=20");
+    }
+
+    [Fact]
+    public async Task GetVersionsAsync_Query_OmitsAllAvailable_WhenFalse()
+    {
+        var handler = new FakeHttpMessageHandler(HttpStatusCode.OK, """{"data":[],"next_page_token":null}""");
+        var client = BuildClientFromHandler(handler);
+
+        await client.GetVersionsAsync(new BibleVersionsQuery { LanguageRanges = ["en"], AllAvailable = false });
+
+        handler.LastRequest!.RequestUri!.Query.Should().Be("?language_ranges[]=en");
+    }
+
+    [Fact]
+    public async Task GetVersionsAsync_Query_SendsPageSizeStar_WhenReturnAll()
+    {
+        var handler = new FakeHttpMessageHandler(HttpStatusCode.OK, """{"data":[{"id":3034,"abbreviation":"BSB"}]}""");
+        var client = BuildClientFromHandler(handler);
+
+        var result = await client.GetVersionsAsync(new BibleVersionsQuery
+        {
+            LanguageRanges = ["en"],
+            Fields = ["id", "abbreviation"],
+            ReturnAll = true,
+        });
+
+        handler.LastRequest!.RequestUri!.Query.Should().Be("?language_ranges[]=en&fields[]=id&fields[]=abbreviation&page_size=*");
+        result.Data.Should().ContainSingle().Which.Abbreviation.Should().Be("BSB");
+    }
+
+    [Fact]
+    public async Task GetVersionsAsync_Query_ReturnsEmptyPage_WhenApiReturnsNoContent()
+    {
+        var client = new BibleClient(
+            new HttpClient(new CapturingHandler(HttpStatusCode.NoContent)) { BaseAddress = new System.Uri("https://api.youversion.com") },
+            NullLogger<BibleClient>.Instance);
+
+        var result = await client.GetVersionsAsync(new BibleVersionsQuery { LanguageRanges = ["en"] });
+
+        result.Data.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task GetVersionsAsync_Query_ThrowsArgumentNullException_WhenQueryIsNull()
+    {
+        var client = BuildClient(HttpStatusCode.OK, """{"data":[]}""");
+        var act = () => client.GetVersionsAsync((BibleVersionsQuery)null!);
+        await act.Should().ThrowAsync<ArgumentNullException>().WithParameterName("query");
+    }
+
+    [Fact]
+    public async Task GetVersionsAsync_Query_ThrowsArgumentException_WhenLanguageRangesIsEmpty()
+    {
+        var handler = new FakeHttpMessageHandler(HttpStatusCode.OK, """{"data":[]}""");
+        var client = BuildClientFromHandler(handler);
+
+        var act = () => client.GetVersionsAsync(new BibleVersionsQuery { LanguageRanges = [] });
+
+        await act.Should().ThrowAsync<ArgumentException>()
+            .WithParameterName("query")
+            .WithMessage("*At least one language range is required*");
+        handler.RequestCount.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task GetVersionsAsync_Query_ThrowsArgumentException_WhenLanguageRangesIsNull()
+    {
+        var client = BuildClient(HttpStatusCode.OK, """{"data":[]}""");
+        var act = () => client.GetVersionsAsync(new BibleVersionsQuery { LanguageRanges = null! });
+        await act.Should().ThrowAsync<ArgumentException>().WithMessage("*At least one language range is required*");
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(" ")]
+    public async Task GetVersionsAsync_Query_ThrowsArgumentException_WhenALanguageRangeIsBlank(string range)
+    {
+        var client = BuildClient(HttpStatusCode.OK, """{"data":[]}""");
+        var act = () => client.GetVersionsAsync(new BibleVersionsQuery { LanguageRanges = ["en", range] });
+        await act.Should().ThrowAsync<ArgumentException>().WithMessage("*Language ranges cannot contain empty*");
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public async Task GetVersionsAsync_Query_ThrowsArgumentOutOfRangeException_WhenLicenseIdIsNotPositive(int licenseId)
+    {
+        var handler = new FakeHttpMessageHandler(HttpStatusCode.OK, """{"data":[]}""");
+        var client = BuildClientFromHandler(handler);
+
+        var act = () => client.GetVersionsAsync(new BibleVersionsQuery { LanguageRanges = ["en"], LicenseId = licenseId });
+
+        await act.Should().ThrowAsync<ArgumentOutOfRangeException>()
+            .WithParameterName("query")
+            .WithMessage("*License id must be greater than zero*");
+        handler.RequestCount.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task GetVersionsAsync_Query_ValidatesReturnAll_BeforeSending()
+    {
+        var handler = new FakeHttpMessageHandler(HttpStatusCode.OK, """{"data":[]}""");
+        var client = BuildClientFromHandler(handler);
+
+        var act = () => client.GetVersionsAsync(new BibleVersionsQuery { LanguageRanges = ["en"], ReturnAll = true, PageSize = 5, Fields = ["id"] });
+
+        await act.Should().ThrowAsync<ArgumentException>().WithMessage("*page size cannot be combined*");
+        handler.RequestCount.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task GetVersionsAsync_Query_LogsDebugMessages()
+    {
+        var (client, logger) = BuildClientWithLogger(HttpStatusCode.OK, """{"data":[]}""");
+
+        await client.GetVersionsAsync(new BibleVersionsQuery { LanguageRanges = ["es", "en"] });
+
+        logger.Entries.Should().Contain(e =>
+            e.Level == LogLevel.Debug
+            && e.Message == "Fetching Bible versions for language ranges 'es,en' (pageToken=(null)).");
+        logger.Entries.Should().Contain(e =>
+            e.Level == LogLevel.Debug && e.Message == "Fetched 0 Bible version(s) from API.");
     }
 
     [Fact]

@@ -1,0 +1,154 @@
+@page "/versions"
+@using Platform.API.Clients
+@rendermode InteractiveServer
+@inject IBibleClient BibleClient
+
+<PageTitle>Versions — Bible Platform SDK sample app</PageTitle>
+
+<div class="demo-page">
+    <DemoHeader Tag="IBibleClient · BibleVersionsQuery" Title="Bible Version Explorer">
+        Lists Bible versions with <code>GetVersionsAsync(BibleVersionsQuery)</code>: several ordered language
+        ranges, <code>all_available</code>, a license filter, <code>fields[]</code> selection, and
+        <code>ReturnAll</code> (<code>page_size=*</code>, which needs 1-3 fields and no page size or token).
+    </DemoHeader>
+
+    <div class="demo-body">
+        <section class="demo-card">
+            <form class="demo-form" @onsubmit="SearchAsync" @onsubmit:preventDefault>
+                <div class="demo-field demo-field--wide">
+                    <label for="ranges">Language ranges (comma-separated, in priority order)</label>
+                    <input id="ranges" class="demo-input" @bind="_languageRanges" placeholder="es-MX, en, *" />
+                </div>
+                <div class="demo-field">
+                    <label for="license">License id</label>
+                    <input id="license" class="demo-input" type="number" min="1" @bind="_licenseId" />
+                </div>
+                <div class="demo-field">
+                    <label for="pagesize">Page size</label>
+                    <input id="pagesize" class="demo-input" type="number" min="1" @bind="_pageSize" disabled="@_returnAll" />
+                </div>
+                <label class="demo-check"><input type="checkbox" @bind="_allAvailable" /> All available (not just licensed)</label>
+                <label class="demo-check"><input type="checkbox" @bind="_returnAll" /> Return all (page_size=*)</label>
+                <button class="demo-btn" type="submit" disabled="@_loading">Search</button>
+            </form>
+
+            <div class="demo-form" style="margin-top: 0.75rem">
+                <span class="demo-label">Fields</span>
+                <div class="demo-chips">
+                    @foreach (var field in AllFields)
+                    {
+                        var on = _fields.Contains(field);
+                        <button type="button" class="demo-chip @(on ? "demo-chip--active" : "")" @onclick="() => ToggleField(field)">@field</button>
+                    }
+                </div>
+                <span class="demo-muted">None selected = every field. Unrequested fields come back empty.</span>
+            </div>
+        </section>
+
+        <DemoError Error="_error" />
+
+        @if (_result is not null)
+        {
+            <section class="demo-card">
+                <h2>
+                    @_shown.Count version(s)
+                    @if (_result.TotalSize is int total)
+                    {
+                        <span class="demo-muted"> of @total</span>
+                    }
+                </h2>
+                @if (_shown.Count == 0)
+                {
+                    <p class="demo-muted">No versions matched.</p>
+                }
+                else
+                {
+                    <table class="demo-table">
+                        <thead><tr><th>Id</th><th>Abbreviation</th><th>Title</th><th>Language</th></tr></thead>
+                        <tbody>
+                            @foreach (var v in _shown)
+                            {
+                                <tr>
+                                    <td>@v.Id</td>
+                                    <td>@v.Abbreviation</td>
+                                    <td>@v.Title</td>
+                                    <td>@v.LanguageTag</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+                @if (_result.NextPageToken is not null)
+                {
+                    <div class="demo-actions" style="margin-top: 0.75rem">
+                        <button class="demo-btn demo-btn--ghost" disabled="@_loading" @onclick="NextPageAsync">Load more</button>
+                    </div>
+                }
+            </section>
+        }
+    </div>
+</div>
+
+@code {
+    private static readonly string[] AllFields = ["id", "abbreviation", "title", "language_tag", "localized_title", "copyright"];
+
+    private string _languageRanges = "en";
+    private int? _licenseId;
+    private int? _pageSize = 10;
+    private bool _allAvailable;
+    private bool _returnAll;
+    private readonly List<string> _fields = [];
+
+    private BibleVersionsQuery? _query;
+    private PagedResult<BibleVersionSummary>? _result;
+    private readonly List<BibleVersionSummary> _shown = [];
+    private Exception? _error;
+    private bool _loading;
+
+    private void ToggleField(string field)
+    {
+        if (!_fields.Remove(field))
+            _fields.Add(field);
+    }
+
+    private Task SearchAsync()
+    {
+        // Built from the form exactly as typed: invalid combinations (ReturnAll with a page size, or
+        // with no/too many fields) are left for the SDK to reject, so the demo shows its validation.
+        _query = new BibleVersionsQuery
+        {
+            LanguageRanges = DemoInput.CommaList(_languageRanges) ?? [],
+            AllAvailable = _allAvailable,
+            LicenseId = _licenseId,
+            Fields = _fields.Count == 0 ? null : _fields.ToList(),
+            PageSize = _returnAll ? null : _pageSize,
+            ReturnAll = _returnAll,
+        };
+        _shown.Clear();
+        return LoadAsync(_query);
+    }
+
+    private Task NextPageAsync()
+        => _query is null || _result?.NextPageToken is null
+            ? Task.CompletedTask
+            : LoadAsync(_query with { PageToken = _result.NextPageToken });
+
+    private async Task LoadAsync(BibleVersionsQuery query)
+    {
+        _loading = true;
+        _error = null;
+        try
+        {
+            _result = await BibleClient.GetVersionsAsync(query);
+            _shown.AddRange(_result.Data);
+        }
+        catch (Exception ex)
+        {
+            _error = ex;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+}

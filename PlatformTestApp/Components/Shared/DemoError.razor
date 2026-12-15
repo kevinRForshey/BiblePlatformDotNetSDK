@@ -1,0 +1,39 @@
+@using Platform.API.Exceptions
+
+@* Shows the last error from an SDK call: the HTTP status and API body for BibleApiException, the
+   message for argument validation (thrown client-side before any request is sent). *@
+
+@if (Error is not null)
+{
+    <div class="demo-error" role="alert">
+        @switch (Error)
+        {
+            case BibleApiException api:
+                <strong>API error @((int)api.StatusCode) (@api.StatusCode).</strong>
+                <span> @Hint(api)</span>
+                @if (!string.IsNullOrWhiteSpace(api.ResponseBody))
+                {
+                    <div class="demo-code">@api.ResponseBody</div>
+                }
+                break;
+            case ArgumentException arg:
+                <strong>Rejected before sending:</strong> @arg.Message
+                break;
+            default:
+                <strong>@Error.GetType().Name:</strong> @Error.Message
+                break;
+        }
+    </div>
+}
+
+@code {
+    [Parameter] public Exception? Error { get; set; }
+
+    private static string Hint(BibleApiException api) => (int)api.StatusCode switch
+    {
+        401 => "Sign in first — this endpoint acts on the signed-in user.",
+        403 => "The app key or the signed-in user isn't allowed to do this.",
+        404 => "Not found, or not available to this app.",
+        _ => string.Empty,
+    };
+}

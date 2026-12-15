@@ -1,0 +1,368 @@
+@page "/notes"
+@using Platform.API.Clients
+@using Platform.SDK.Services
+@rendermode InteractiveServer
+@inject INoteClient NoteClient
+@inject IAuthSessionService AuthSession
+
+<PageTitle>Notes — Bible Platform SDK sample app</PageTitle>
+
+<div class="demo-page">
+    <DemoHeader Tag="INoteClient · Optional<T>" Title="Notes">
+        <ChildContent>
+            The signed-in user's notes: list (filtered by passage or Bible), create, edit, and delete. Edits are
+            sent as a <code>PATCH</code> of only the fields you changed, using <code>UpdateNoteRequest</code>, whose
+            <code>Optional&lt;T&gt;</code> fields tell "leave unchanged" apart from "clear this value". Requests
+            carry the user's OAuth token, so sign in first.
+        </ChildContent>
+        <Actions>
+            <BibleAuth OAuthError="@OAuthError" LoginPath="/auth/login?returnUrl=%2Fnotes" />
+        </Actions>
+    </DemoHeader>
+
+    <div class="demo-body">
+        @if (_signedIn is false)
+        {
+            <div class="demo-info">Sign in (top right) to list and edit your notes. You'll come back to this page afterwards.</div>
+        }
+        else if (_signedIn is true)
+        {
+            <section class="demo-card">
+                <form class="demo-form" @onsubmit="SearchAsync" @onsubmit:preventDefault>
+                    <div class="demo-field">
+                        <label for="fpassage">Passage id</label>
+                        <input id="fpassage" class="demo-input" @bind="_filterPassageId" placeholder="e.g. JHN.3.16" />
+                    </div>
+                    <div class="demo-field">
+                        <label for="fbible">Bible id</label>
+                        <input id="fbible" class="demo-input" type="number" @bind="_filterBibleId" />
+                    </div>
+                    <button class="demo-btn" type="submit" disabled="@_loading">List notes</button>
+                    <button class="demo-btn demo-btn--ghost" type="button" @onclick="StartCreate">New note</button>
+                </form>
+            </section>
+
+            <DemoError Error="_error" />
+            @if (_status is not null)
+            {
+                <div class="demo-info">@_status</div>
+            }
+
+            <div class="demo-split">
+                <section class="demo-card">
+                    <h2>@_notes.Count note(s)</h2>
+                    <ul class="demo-list">
+                        @foreach (var n in _notes)
+                        {
+                            <li class="demo-list-item @(n.Id == _editing?.Id ? "demo-list-item--active" : "")">
+                                <span>
+                                    @if (n.Color is not null)
+                                    {
+                                        <span class="demo-swatch" style="background: #@n.Color"></span>
+                                    }
+                                    <strong>@(n.Title ?? Preview(n.Content))</strong>
+                                    <span class="demo-muted">
+                                        @n.Status.ToString().ToLowerInvariant()
+                                        @(n.Passage is { } p ? $"· {p.PassageId} ({p.BibleId})" : "")
+                                        · @n.CreatedAt.LocalDateTime.ToString("g")
+                                    </span>
+                                </span>
+                                <span class="demo-actions">
+                                    <button class="demo-btn demo-btn--ghost demo-btn--sm" @onclick="() => StartEditAsync(n.Id)">Edit</button>
+                                    @if (_confirmDeleteId == n.Id)
+                                    {
+                                        <button class="demo-btn demo-btn--danger demo-btn--sm" @onclick="() => DeleteAsync(n.Id)">Confirm</button>
+                                    }
+                                    else
+                                    {
+                                        <button class="demo-btn demo-btn--danger demo-btn--sm" @onclick="() => _confirmDeleteId = n.Id">Delete</button>
+                                    }
+                                </span>
+                            </li>
+                        }
+                    </ul>
+                    <EmptyOrMore Count="_notes.Count" HasMore="_nextToken is not null" Loading="_loading" OnMore="MoreAsync" />
+                </section>
+
+                <section class="demo-card">
+                    <h2>@(_editing is null ? "New note" : "Edit note")</h2>
+                    <form class="demo-form" @onsubmit="SaveAsync" @onsubmit:preventDefault>
+                        <div class="demo-field demo-field--wide">
+                            <label for="title">Title</label>
+                            <input id="title" class="demo-input" @bind="_form.Title" @bind:event="oninput" />
+                        </div>
+                        <div class="demo-field demo-field--wide" style="flex-basis: 100%">
+                            <label for="content">Content</label>
+                            <textarea id="content" @bind="_form.Content" @bind:event="oninput"></textarea>
+                        </div>
+                        <div class="demo-field">
+                            <label for="status">Visibility</label>
+                            <select id="status" @bind="_form.Status" @bind:after="StateHasChanged">
+                                <option value="@NoteStatus.Private">Private</option>
+                                <option value="@NoteStatus.Public">Public</option>
+                            </select>
+                        </div>
+                        <div class="demo-field">
+                            <label for="color">Color (6-digit hex)</label>
+                            <input id="color" class="demo-input" @bind="_form.Color" @bind:event="oninput" placeholder="e.g. f59e0b" />
+                        </div>
+                        <div class="demo-field">
+                            <label for="bible">Passage Bible id</label>
+                            <input id="bible" class="demo-input" type="number" @bind="_form.BibleId" @bind:event="oninput" />
+                        </div>
+                        <div class="demo-field">
+                            <label for="passage">Passage id</label>
+                            <input id="passage" class="demo-input" @bind="_form.PassageId" @bind:event="oninput" placeholder="e.g. JHN.3.16" />
+                        </div>
+                        <div class="demo-field">
+                            <label for="language">Language tag</label>
+                            <input id="language" class="demo-input" @bind="_form.LanguageTag" @bind:event="oninput" placeholder="e.g. en" />
+                        </div>
+                        <div class="demo-field demo-field--wide">
+                            <label for="tags">Tags (comma-separated)</label>
+                            <input id="tags" class="demo-input" @bind="_form.Tags" @bind:event="oninput" />
+                        </div>
+                        <div class="demo-actions" style="flex-basis: 100%">
+                            <button class="demo-btn" type="submit" disabled="@_loading">@(_editing is null ? "Create" : "Save changes")</button>
+                            @if (_editing is not null)
+                            {
+                                <button class="demo-btn demo-btn--ghost" type="button" @onclick="StartCreate">Cancel</button>
+                                <span class="demo-muted">
+                                    PATCH will send:
+                                    <span class="demo-code">@(ChangedFields() is { Count: > 0 } f ? string.Join(", ", f) : "(nothing changed)")</span>
+                                </span>
+                            }
+                        </div>
+                        <p class="demo-muted" style="flex-basis: 100%; margin: 0">
+                            Blank optional fields are left off a new note. When editing, blanking a field that had a value clears it (sent as <code>null</code>).
+                        </p>
+                    </form>
+                </section>
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    [SupplyParameterFromQuery(Name = "oauth_error")] public string? OAuthError { get; set; }
+
+    /// <summary>The editor's state; blank strings mean "no value".</summary>
+    private sealed class NoteForm
+    {
+        public string Content { get; set; } = string.Empty;
+        public NoteStatus Status { get; set; } = NoteStatus.Private;
+        public string? Title { get; set; }
+        public string? Color { get; set; }
+        public int? BibleId { get; set; }
+        public string? PassageId { get; set; }
+        public string? LanguageTag { get; set; }
+        public string? Tags { get; set; }
+
+        // Half-filled passages are still built, so the SDK's validation explains what's missing.
+        public NotePassage? Passage => BibleId is null && DemoInput.OrNull(PassageId) is null
+            ? null
+            : new NotePassage { BibleId = BibleId ?? 0, PassageId = PassageId?.Trim() ?? string.Empty };
+
+        public IReadOnlyList<string>? TagList => DemoInput.CommaList(Tags);
+
+        public static NoteForm From(Note note) => new()
+        {
+            Content = note.Content,
+            Status = note.Status,
+            Title = note.Title,
+            Color = note.Color,
+            BibleId = note.Passage?.BibleId,
+            PassageId = note.Passage?.PassageId,
+            LanguageTag = note.LanguageTag,
+            Tags = note.Tags is null ? null : string.Join(", ", note.Tags),
+        };
+    }
+
+    private bool? _signedIn;
+    private string? _filterPassageId;
+    private int? _filterBibleId;
+
+    private readonly List<Note> _notes = [];
+    private NotesQuery? _query;
+    private string? _nextToken;
+
+    private Note? _editing;
+    private NoteForm _form = new();
+    private string? _confirmDeleteId;
+
+    private Exception? _error;
+    private string? _status;
+    private bool _loading;
+
+    private static string Preview(string content)
+        => content.Length <= 40 ? content : content[..40] + "…";
+
+    protected override async Task OnInitializedAsync()
+    {
+        _signedIn = (await AuthSession.GetCurrentSessionAsync()).IsSignedIn;
+        if (_signedIn is true)
+            await SearchAsync();
+    }
+
+    private Task SearchAsync()
+    {
+        _query = new NotesQuery
+        {
+            PassageId = DemoInput.OrNull(_filterPassageId),
+            BibleId = _filterBibleId,
+            PageSize = 20,
+        };
+        _notes.Clear();
+        _nextToken = null;
+        return LoadAsync(_query);
+    }
+
+    private Task MoreAsync()
+        => _query is null || _nextToken is null ? Task.CompletedTask : LoadAsync(_query with { PageToken = _nextToken });
+
+    private async Task LoadAsync(NotesQuery query)
+    {
+        _loading = true;
+        _error = null;
+        try
+        {
+            var page = await NoteClient.GetNotesAsync(query);
+            _notes.AddRange(page.Data);
+            _nextToken = page.NextPageToken;
+        }
+        catch (Exception ex)
+        {
+            _error = ex;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private void StartCreate()
+    {
+        _editing = null;
+        _form = new NoteForm();
+        _status = null;
+        _error = null;
+    }
+
+    private async Task StartEditAsync(string id)
+    {
+        _error = null;
+        _status = null;
+        try
+        {
+            // Re-read the note so the edit starts from the server's current copy.
+            _editing = await NoteClient.GetNoteAsync(id);
+            _form = NoteForm.From(_editing);
+        }
+        catch (Exception ex)
+        {
+            _error = ex;
+        }
+    }
+
+    /// <summary>The JSON fields an edit would PATCH: only those that differ from the loaded note.</summary>
+    private List<string> ChangedFields()
+    {
+        var fields = new List<string>();
+        if (_editing is null) return fields;
+        var update = BuildUpdate(_editing);
+        if (update.Content.HasValue) fields.Add("content");
+        if (update.Status.HasValue) fields.Add("status");
+        if (update.Title.HasValue) fields.Add(update.Title.Value is null ? "title=null" : "title");
+        if (update.Color.HasValue) fields.Add(update.Color.Value is null ? "color=null" : "color");
+        if (update.Passage.HasValue) fields.Add(update.Passage.Value is null ? "passage=null" : "passage");
+        if (update.LanguageTag.HasValue) fields.Add(update.LanguageTag.Value is null ? "language_tag=null" : "language_tag");
+        if (update.Tags.HasValue) fields.Add(update.Tags.Value is null ? "tags=null" : "tags");
+        return fields;
+    }
+
+    private UpdateNoteRequest BuildUpdate(Note original)
+    {
+        var title = DemoInput.OrNull(_form.Title);
+        var color = DemoInput.OrNull(_form.Color);
+        var language = DemoInput.OrNull(_form.LanguageTag);
+        var passage = _form.Passage;
+        var tags = _form.TagList;
+        var tagsUnchanged = tags is null
+            ? original.Tags is null || original.Tags.Count == 0
+            : original.Tags is not null && tags.SequenceEqual(original.Tags);
+
+        return new UpdateNoteRequest
+        {
+            // Optional<T> fields left at default are "unset" and never sent.
+            Content = _form.Content != original.Content ? _form.Content : default(Optional<string>),
+            Status = _form.Status != original.Status ? _form.Status : default(Optional<NoteStatus>),
+            Title = title != original.Title ? title : default(Optional<string?>),
+            Color = !string.Equals(color, original.Color, StringComparison.OrdinalIgnoreCase) ? color : default(Optional<string?>),
+            Passage = passage != original.Passage ? passage : default(Optional<NotePassage?>),
+            LanguageTag = language != original.LanguageTag ? language : default(Optional<string?>),
+            Tags = tagsUnchanged ? default : new Optional<IReadOnlyList<string>?>(tags),
+        };
+    }
+
+    private async Task SaveAsync()
+    {
+        _loading = true;
+        _error = null;
+        _status = null;
+        try
+        {
+            if (_editing is null)
+            {
+                var created = await NoteClient.CreateNoteAsync(new CreateNoteRequest
+                {
+                    Content = _form.Content,
+                    Status = _form.Status,
+                    Title = DemoInput.OrNull(_form.Title),
+                    Color = DemoInput.OrNull(_form.Color),
+                    Passage = _form.Passage,
+                    LanguageTag = DemoInput.OrNull(_form.LanguageTag),
+                    Tags = _form.TagList,
+                });
+                _notes.Insert(0, created);
+                _status = $"Created note {created.Id}.";
+                _form = new NoteForm();
+            }
+            else
+            {
+                var fields = ChangedFields();
+                var updated = await NoteClient.UpdateNoteAsync(_editing.Id, BuildUpdate(_editing));
+                var index = _notes.FindIndex(n => n.Id == updated.Id);
+                if (index >= 0) _notes[index] = updated;
+                _editing = updated;
+                _form = NoteForm.From(updated);
+                _status = $"Updated {string.Join(", ", fields)}.";
+            }
+        }
+        catch (Exception ex)
+        {
+            _error = ex;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task DeleteAsync(string id)
+    {
+        _confirmDeleteId = null;
+        _error = null;
+        _status = null;
+        try
+        {
+            await NoteClient.DeleteNoteAsync(id);
+            _notes.RemoveAll(n => n.Id == id);
+            if (_editing?.Id == id) StartCreate();
+            _status = "Note deleted.";
+        }
+        catch (Exception ex)
+        {
+            _error = ex;
+        }
+    }
+}

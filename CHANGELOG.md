@@ -7,6 +7,55 @@ git tags (see `README.md` — "Versioning & Releases").
 ## [Unreleased]
 
 ### Added
+- `PlatformTestApp` feature-demo pages, one per new SDK surface: `/versions`
+  (`BibleVersionsQuery`), `/search` (every `ISearchClient` endpoint, including video search),
+  `/videos` (`IVideoClient`), `/organizations` (`OrganizationsQuery` and playlists), `/audio`
+  (`IAudioBibleClient`, with verse-timing highlight and per-verse playback), and `/notes`
+  (`INoteClient` create/edit/delete, edits sent as a changed-fields-only `PATCH`). `/auth/login`
+  now accepts a local-only `returnUrl`, so signing in from a page returns to it.
+- `INoteClient` for the signed-in user's notes (`/v1/notes`): `GetNotesAsync(NotesQuery)` (overlapping
+  `passage_id`, `bible_id`, paging; 204 → empty page), `GetNoteAsync`, `CreateNoteAsync(CreateNoteRequest)`
+  (idempotent via an auto-generated or caller-supplied `RequestId`), `UpdateNoteAsync(UpdateNoteRequest)`
+  (PATCH), and `DeleteNoteAsync`. New models `Note`, `NotePassage`, `NoteStatus`. Registered by
+  `AddBibleApiClients`; `AddBibleOAuth` attaches the bearer token to its pipeline. Colors are validated
+  and lowercased, and fields the API would reject with a 400 are caught client-side.
+- `Optional<T>` (Platform.API.Models): a set-or-unset wrapper for partial updates, where an omitted
+  field (keep) and an explicit `null` (clear) mean different things. Assign values directly
+  (`Title = null`) via its implicit conversion.
+- `IAudioBibleClient` covering all seven `GET /v1/audio-bibles` routes: list (`AudioBiblesQuery` —
+  `bible_id`, ordered `language_ranges[]`, up to 50 `stable_ids[]`, paging), get, index, books,
+  book, chapters, and the playable chapter (`AudioChapter` with HLS/MP3 `PlaybackSources`, duration,
+  and per-verse `AudioVerseTiming`s). Structure routes reuse `BibleIndex` / `IndexBook` /
+  `IndexChapter`. Registered by `AddBibleApiClients`. No caching decorator, since playback URLs are
+  signed and listing ids are per-response.
+- `IOrganizationClient.GetOrganizationPlaylistsAsync` / `GetOrganizationPlaylistAsync`
+  (`GET /v1/organizations/{id}/playlists[/{playlist_id}]`) returning the new `Playlist` model, with
+  `fields[]` selection, paging (including `page_size=*`), and `Accept-Language`, all via
+  `OrganizationPlaylistsQuery`. Playlist video ids resolve via `IVideoClient`. A 204 from the list
+  endpoint (nothing licensed / no language match) is an empty page.
+- `IBibleClient.GetVersionsAsync(BibleVersionsQuery)` overload exposing the `/v1/bibles` parameters
+  the string overload can't: multiple ordered `language_ranges[]`, `all_available`, `license_id`,
+  `fields[]`, and `page_size=*` (`ReturnAll`). Cached by `CachingBibleClient` under a key covering
+  every member. The existing `GetVersionsAsync(string, ...)` overload is unchanged.
+- `IOrganizationClient.GetOrganizationsAsync(OrganizationsQuery)` overload adding `fields[]` and
+  `page_size=*` to `/v1/organizations`. The existing positional overload is unchanged.
+- `ReturnAll` (`page_size=*`) is validated client-side against the API's rules — 1-3 fields, and no
+  `PageSize` or `PageToken` — so a misuse throws `ArgumentException` instead of round-tripping to a 400.
+- `ISearchClient.SearchVideosAsync` (`GET /v1/search-videos`) — the one search endpoint that had no
+  coverage — returning `VideoSearchResult` with full `Video` metadata, spelling suggestions, and
+  paging. Filters by organization and honors `Accept-Language`. A no-match / no-license result is an
+  empty page rather than an exception, since the endpoint is license-filtered and paged.
+- `UnifiedSearchResult.Videos` — `search-unified` also returns a `videos` bucket (ids only, resolved
+  via `IVideoClient.GetVideoAsync`), which was previously dropped on deserialization. `videos` is
+  now a documented `fields[]` value.
+- `IVideoClient` — the Videos category (`GET /v1/videos`, `GET /v1/videos/{video_id}`), the first
+  of the platform-parity gaps identified against the published API reference (search-videos,
+  organization playlists, audio Bibles, and notes are still outstanding). Filters by organization,
+  playlist, language, and runtime; `runtime_ranges[]` is modeled as a `VideoRuntimeRange` type so
+  the malformed ranges the API rejects with 400 can't be constructed. New models: `Video`,
+  `VideoThumbnail`, `VideoOrientation` (unrecognized values map to `Unknown` rather than failing
+  deserialization), and `PlaybackSource` (shared with the upcoming audio Bibles client). Ships
+  client-only, per `docs/adr/0006-no-services-wrapper-for-newer-categories.md`.
 - `specs/` — versioned, verified records of the platform's actual wire contract (as opposed to
   `docs/adr/`'s records of decisions this repo made), starting with
   `0001-oauth-signin-and-data-exchange.md`. Added in response to the `requested_permissions[]`
@@ -101,6 +150,18 @@ git tags (see `README.md` — "Versioning & Releases").
   the "Enforce coverage floor" step in `.github/workflows/ci.yml`.
 
 ### Fixed
+- `IOrganizationClient.GetOrganizationAsync` now URL-escapes `organizationId`; an id containing `/` or `?`
+  previously produced a request to the wrong path.
+- `ISearchClient` now rejects a `query` longer than 100 characters up front, matching the platform's
+  documented 1-100 limit on every search endpoint except `search-queries` (which has no limit and
+  is unchanged). Previously this round-tripped to a server-side 4xx.
+- `ApiRequestHelper.GetJsonAsync` threw `JsonException` ("The input does not contain any JSON
+  tokens") on a `204 No Content` response, because it tried to deserialize the empty body. The
+  platform documents 204 for "no matches / paged past the end" on several list endpoints
+  (organizations today; videos, playlists, and audio Bibles next), so a perfectly normal empty
+  result surfaced as a crash. A 204 now deserializes to `default`, so list methods return an
+  empty page through their existing null fallback, and single-resource methods throw
+  `BibleEmptyResponseException` as they already did for a null body.
 - `CachingBibleClient.GetIndexAsync` (backing `GetBooksAsync`/`GetChaptersAsync`/`GetVersesAsync`)
   was wired to `BibleCacheOptions.VersionsTtl` instead of `BooksTtl`, making `BooksTtl` dead
   config. Found via mutation testing — both caching decorators had zero test coverage before this.

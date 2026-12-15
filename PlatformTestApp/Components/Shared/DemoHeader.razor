@@ -1,0 +1,24 @@
+@* Common header for the SDK feature demo pages: a tag naming the SDK surface being shown, a title,
+   a one-paragraph explanation, and an optional slot on the right (e.g. the sign-in button). *@
+
+<header class="demo-header">
+    <div class="demo-header-top">
+        <span class="demo-tag">@Tag</span>
+        @Actions
+    </div>
+    <h1 class="demo-title">@Title</h1>
+    <p class="demo-subtitle">@ChildContent</p>
+</header>
+
+@code {
+    /// <summary>The SDK surface demonstrated, e.g. <c>ISearchClient</c>.</summary>
+    [Parameter, EditorRequired] public string Tag { get; set; } = string.Empty;
+
+    [Parameter, EditorRequired] public string Title { get; set; } = string.Empty;
+
+    /// <summary>The explanatory paragraph.</summary>
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    /// <summary>Optional content shown to the right of the tag.</summary>
+    [Parameter] public RenderFragment? Actions { get; set; }
+}

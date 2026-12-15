@@ -1,0 +1,203 @@
+@page "/videos"
+@using Platform.API.Clients
+@rendermode InteractiveServer
+@inject IVideoClient VideoClient
+@inject NavigationManager Nav
+
+<PageTitle>Videos — Bible Platform SDK sample app</PageTitle>
+
+<div class="demo-page">
+    <DemoHeader Tag="IVideoClient" Title="Videos">
+        Licensed videos from <code>GetVideosAsync</code>, filtered by language, organization, playlist, and
+        runtime range (<code>VideoRuntimeRange</code>). Opening a video calls <code>GetVideoAsync</code> and
+        plays its MP4 playback source. An app with no video licenses gets an empty page (HTTP 204), not an error.
+    </DemoHeader>
+
+    <div class="demo-body">
+        <section class="demo-card">
+            <form class="demo-form" @onsubmit="SearchAsync" @onsubmit:preventDefault>
+                <div class="demo-field">
+                    <label for="lang">Language ranges</label>
+                    <input id="lang" class="demo-input" @bind="_languageRanges" />
+                </div>
+                <div class="demo-field demo-field--wide">
+                    <label for="org">Organization ids</label>
+                    <input id="org" class="demo-input" @bind="_organizationIds" placeholder="comma-separated" />
+                </div>
+                <div class="demo-field">
+                    <label for="playlist">Playlist ids</label>
+                    <input id="playlist" class="demo-input" @bind="_playlistIds" placeholder="comma-separated" />
+                </div>
+                <div class="demo-field">
+                    <label for="runtime">Runtime</label>
+                    <select id="runtime" @bind="_runtime">
+                        <option value="">Any</option>
+                        <option value="short">Under 1 minute</option>
+                        <option value="medium">1–5 minutes</option>
+                        <option value="long">5 minutes or more</option>
+                    </select>
+                </div>
+                <button class="demo-btn" type="submit" disabled="@_loading">List videos</button>
+            </form>
+        </section>
+
+        <DemoError Error="_error" />
+
+        @if (_selected is not null)
+        {
+            <section class="demo-card">
+                <div class="demo-actions" style="justify-content: space-between">
+                    <h2 style="margin: 0">@(_selected.Title ?? "(untitled)")</h2>
+                    <button class="demo-btn demo-btn--ghost demo-btn--sm" @onclick="CloseVideo">Close</button>
+                </div>
+                @{ var source = MediaSource.Playable(_selected.PlaybackSources); }
+                @if (source is not null)
+                {
+                    <video class="demo-media" controls preload="metadata" poster="@_selected.Thumbnail?.Url" src="@source.Url" @key="_selected.Id"></video>
+                    <p class="demo-muted">Playing the <span class="demo-code">@source.Format</span> source.</p>
+                }
+                else
+                {
+                    <p class="demo-muted">This video has no playback sources.</p>
+                }
+                @if (!string.IsNullOrWhiteSpace(_selected.Description))
+                {
+                    <p>@_selected.Description</p>
+                }
+                <table class="demo-table">
+                    <tbody>
+                        <tr><th>Id</th><td class="demo-code">@_selected.Id</td></tr>
+                        <tr><th>Runtime</th><td>@(_selected.Runtime is int r ? TimeSpan.FromSeconds(r).ToString(@"m\:ss") : "?")</td></tr>
+                        <tr><th>Orientation</th><td>@_selected.Orientation</td></tr>
+                        <tr><th>Language</th><td>@_selected.LanguageTag</td></tr>
+                        <tr><th>Organization</th><td>@if (_selected.OrganizationId is { } org) { <a href="/organizations?id=@Uri.EscapeDataString(org)">@org</a> }</td></tr>
+                        <tr><th>Passages</th><td>@string.Join(", ", _selected.PassageIds ?? [])</td></tr>
+                        <tr><th>Sources</th><td>@string.Join(", ", _selected.PlaybackSources.Select(s => s.Format))</td></tr>
+                        @if (_selected.ShareUrl is not null)
+                        {
+                            <tr><th>Share</th><td><a href="@_selected.ShareUrl" target="_blank" rel="noopener">@_selected.ShareUrl</a></td></tr>
+                        }
+                    </tbody>
+                </table>
+            </section>
+        }
+
+        @if (_page is not null)
+        {
+            <section class="demo-card">
+                <h2>@_videos.Count video(s)</h2>
+                <div class="demo-grid">
+                    @foreach (var v in _videos)
+                    {
+                        <button type="button" class="demo-tile" @onclick="() => OpenVideoAsync(v.Id)">
+                            <img src="@v.Thumbnail?.Url" alt="" loading="lazy" />
+                            <div class="demo-tile-body">
+                                @(v.Title ?? "(untitled)")
+                                <div class="demo-muted">@(v.Runtime is int r ? $"{r}s" : "") @v.LanguageTag</div>
+                            </div>
+                        </button>
+                    }
+                </div>
+                <EmptyOrMore Count="_videos.Count" HasMore="_page.NextPageToken is not null" Loading="_loading" OnMore="MoreAsync" />
+            </section>
+        }
+    </div>
+</div>
+
+@code {
+    // Deep links: /videos?id=... opens a video (from search or a playlist);
+    // /videos?org=...&playlist=... pre-filters the list (from the Organizations page).
+    [SupplyParameterFromQuery(Name = "id")] public string? VideoId { get; set; }
+    [SupplyParameterFromQuery(Name = "org")] public string? OrganizationId { get; set; }
+    [SupplyParameterFromQuery(Name = "playlist")] public int? PlaylistId { get; set; }
+
+    private const int PageSize = 12;
+
+    private string _languageRanges = "en";
+    private string _organizationIds = string.Empty;
+    private string _playlistIds = string.Empty;
+    private string _runtime = string.Empty;
+
+    private PagedResult<Video>? _page;
+    private readonly List<Video> _videos = [];
+    private Video? _selected;
+    private Exception? _error;
+    private bool _loading;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (OrganizationId is not null) _organizationIds = OrganizationId;
+        if (PlaylistId is not null)
+        {
+            _playlistIds = PlaylistId.Value.ToString();
+            _languageRanges = string.Empty;
+        }
+
+        if (VideoId is not null)
+            await OpenVideoAsync(VideoId);
+        if (OrganizationId is not null || PlaylistId is not null)
+            await SearchAsync();
+    }
+
+    private IReadOnlyList<VideoRuntimeRange>? RuntimeRanges => _runtime switch
+    {
+        "short" => [new VideoRuntimeRange(0, 60)],
+        "medium" => [new VideoRuntimeRange(60, 300)],
+        "long" => [new VideoRuntimeRange(300)],
+        _ => null,
+    };
+
+    private Task SearchAsync()
+    {
+        _videos.Clear();
+        _page = null;
+        return LoadAsync(pageToken: null);
+    }
+
+    private Task MoreAsync() => LoadAsync(_page?.NextPageToken);
+
+    private async Task LoadAsync(string? pageToken)
+    {
+        _loading = true;
+        _error = null;
+        try
+        {
+            _page = await VideoClient.GetVideosAsync(
+                organizationIds: DemoInput.CommaList(_organizationIds),
+                playlistIds: DemoInput.IntList(_playlistIds),
+                languageRanges: DemoInput.CommaList(_languageRanges),
+                runtimeRanges: RuntimeRanges,
+                pageToken: pageToken,
+                pageSize: PageSize);
+            _videos.AddRange(_page.Data);
+        }
+        catch (Exception ex)
+        {
+            _error = ex;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task OpenVideoAsync(string id)
+    {
+        _error = null;
+        try
+        {
+            _selected = await VideoClient.GetVideoAsync(id);
+        }
+        catch (Exception ex)
+        {
+            _error = ex;
+        }
+    }
+
+    private void CloseVideo()
+    {
+        _selected = null;
+        if (VideoId is not null)
+            Nav.NavigateTo("/videos", replace: true);
+    }
+}

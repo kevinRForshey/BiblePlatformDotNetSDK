@@ -7,7 +7,7 @@ services, scripts, Azure Functions, etc.
 
 Unlike [`PlatformTestApp`](../PlatformTestApp/README.md) (a Blazor Server app showing the full
 component/OAuth stack), this sample only exercises the raw, unauthenticated API clients: Bibles,
-Passages, Languages, Fonts, Licenses, Organizations, Images, Verse of the Day, and Search.
+Passages, Languages, Fonts, Licenses, Organizations, Images, Verse of the Day, Search, Videos, and Audio Bibles.
 (`IAppClient` and `IPermissionClient` aren't exercised here — the former needs a specific app id
 to look up, and the latter needs an authenticated/OAuth caller, which is out of scope for this
 sample; see `PlatformTestApp` for the OAuth flow.)
@@ -49,6 +49,8 @@ dotnet run --project PlatformConsoleSample
 | List verse-art images for a passage | `IImageClient.GetImagesAsync` |
 | Get today's verse of the day | `IVerseOfTheDayClient.GetVerseOfTheDayAsync` |
 | Search verses by keyword | `ISearchClient.SearchVersesAsync` |
+| List licensed videos | `IVideoClient.GetVideosAsync` |
+| List playable audio Bibles | `IAudioBibleClient.GetAudioBiblesAsync` |
 
 DI wiring is a single call — `AddBibleApiClients(builder.Configuration)` — since this sample
 doesn't need OAuth or caching. See [`Platform.API/README.md`](../Platform.API/README.md) for the
