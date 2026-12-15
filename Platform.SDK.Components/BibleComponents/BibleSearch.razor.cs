@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Components;
+using Microsoft.Extensions.Logging;
 using Platform.API.Models;
 using Platform.SDK.Services;
 
@@ -31,6 +32,8 @@ namespace Platform.SDK.Components.BibleComponents
 
         /// <summary>Invoked with the result the user clicked.</summary>
         [Parameter] public EventCallback<VerseSearchHit> OnVerseSelected { get; set; }
+
+        [Inject] private ILogger<BibleSearch> Logger { get; set; } = default!;
 
         private string _query = string.Empty;
         private string? _searched;
@@ -88,8 +91,11 @@ namespace Platform.SDK.Components.BibleComponents
             catch (OperationCanceledException)
             {
             }
-            catch (Exception)
+            catch (Exception ex)
             {
+                // Swallowed on purpose (suggestions are optional), but logged so a broken
+                // endpoint or misconfiguration is visible instead of silently empty.
+                Logger.LogWarning(ex, "Loading search suggestions failed for query '{Query}'.", query);
                 _suggestions = [];
             }
         }

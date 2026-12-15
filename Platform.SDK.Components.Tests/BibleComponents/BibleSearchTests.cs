@@ -1,6 +1,7 @@
 using Bunit;
 using FluentAssertions;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Moq;
 using Platform.API.Models;
 using Platform.SDK.Components.BibleComponents;
@@ -200,6 +201,26 @@ public sealed class BibleSearchTests : BunitContext
 
         cut.FindAll("[role=alert]").Should().BeEmpty();
         cut.FindAll(".bible-search-suggestions").Should().BeEmpty();
+    }
+
+    [Fact]
+    public void SuggestionFailure_IsLoggedAsWarning()
+    {
+        var failure = new InvalidOperationException("boom");
+        _search.Setup(s => s.GetSuggestionsAsync(It.IsAny<string?>(), It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(failure);
+        var logger = new Mock<ILogger<BibleSearch>>();
+        Services.AddSingleton(logger.Object);
+        var cut = Render();
+
+        cut.Find("input").Input("lov");
+
+        logger.Verify(l => l.Log(
+            LogLevel.Warning,
+            It.IsAny<EventId>(),
+            It.IsAny<It.IsAnyType>(),
+            failure,
+            It.IsAny<Func<It.IsAnyType, Exception?, string>>()), Times.Once);
     }
 
     [Fact]
