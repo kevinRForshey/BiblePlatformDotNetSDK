@@ -1,5 +1,6 @@
 @page "/search"
 @using Platform.API.Clients
+@using Platform.SDK.Services
 @rendermode InteractiveServer
 @implements IDisposable
 @inject ISearchClient SearchClient
@@ -8,13 +9,33 @@
 <PageTitle>Search — Bible Platform SDK sample app</PageTitle>
 
 <div class="demo-page">
-    <DemoHeader Tag="ISearchClient" Title="Search">
-        Every search endpoint: query suggestions (as you type, or trending), unified search across verses,
-        topics, images, and videos, and the dedicated per-type searches, including
-        <code>SearchVideosAsync</code> with full video metadata. Queries are capped at 100 characters.
+    <DemoHeader Tag="BibleSearch · ISearchService · ISearchClient" Title="Search">
+        First, the drop-in <code>&lt;BibleSearch&gt;</code> component (backed by <code>ISearchService</code>, which
+        resolves each matched verse's text). Below it, every raw <code>ISearchClient</code> endpoint: query
+        suggestions, unified search across verses, topics, images, and videos, and the per-type searches,
+        including <code>SearchVideosAsync</code>. Queries are capped at 100 characters.
     </DemoHeader>
 
     <div class="demo-body">
+        <section class="demo-card">
+            <h2>Drop-in component</h2>
+            <p class="demo-muted">
+                <code>&lt;BibleSearch VersionId="@_bibleId" OnVerseSelected="..." /&gt;</code> — focus the empty box for
+                trending searches. Changing the Bible id below re-runs the search in that version.
+            </p>
+            <div class="bible-search-host">
+                <BibleSearch VersionId="_bibleId" OnVerseSelected="hit => _selectedHit = hit" />
+            </div>
+            @if (_selectedHit is not null)
+            {
+                <div class="demo-info" style="margin-top: 0.75rem">
+                    <strong>OnVerseSelected:</strong> <span class="demo-code">@_selectedHit.PassageId</span>
+                    (typed <code>Reference</code>: <span class="demo-code">@(_selectedHit.Reference?.ToString() ?? "unparsed")</span>)
+                </div>
+            }
+        </section>
+
+        <h2 class="demo-title" style="font-size: 1.15rem; margin: 0.5rem 0 0">Raw <code>ISearchClient</code></h2>
         <section class="demo-card">
             <form class="demo-form" @onsubmit="SearchAsync" @onsubmit:preventDefault>
                 <div class="demo-field demo-field--wide">
@@ -154,6 +175,8 @@
 
 @code {
     private enum Tab { Everything, Verses, Topics, Images, Videos }
+
+    private VerseSearchHit? _selectedHit;
 
     private const int PageSize = 12;
 

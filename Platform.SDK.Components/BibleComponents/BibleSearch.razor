@@ -1,0 +1,85 @@
+﻿@using Platform.SDK.Services
+@inject ISearchService SearchService
+@implements IDisposable
+
+<div class="bible-search">
+    <form class="d-flex gap-2" role="search" @onsubmit="SubmitAsync" @onsubmit:preventDefault>
+        <input type="search"
+               class="form-control"
+               aria-label="@Placeholder"
+               placeholder="@Placeholder"
+               maxlength="@MaxQueryLength"
+               autocomplete="off"
+               value="@_query"
+               @oninput="OnInputAsync"
+               @onfocus="OnFocusAsync" />
+        <button type="submit" class="btn btn-primary" disabled="@(_loading || string.IsNullOrWhiteSpace(_query))">Search</button>
+    </form>
+
+    @if (_suggestions.Count > 0)
+    {
+        <div class="bible-search-suggestions d-flex flex-wrap gap-1 mt-2" aria-label="Suggestions">
+            @foreach (var suggestion in _suggestions)
+            {
+                <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => SearchForAsync(suggestion.Text)">@suggestion.Text</button>
+            }
+        </div>
+    }
+
+    @if (_error is not null)
+    {
+        <div class="text-danger small mt-2" role="alert">@_error</div>
+    }
+
+    @if (_page is not null)
+    {
+        @if (_page.SearchInsteadFor is not null)
+        {
+            <div class="small text-muted mt-2">Showing results for <strong>@_page.SearchInsteadFor</strong>.</div>
+        }
+        @if (_page.DidYouMean.Count > 0)
+        {
+            <div class="small mt-2">
+                Did you mean
+                @foreach (var alternative in _page.DidYouMean)
+                {
+                    <button type="button" class="btn btn-link btn-sm p-0 mx-1 align-baseline" @onclick="() => SearchForAsync(alternative)">@alternative</button>
+                }
+            </div>
+        }
+
+        @if (_hits.Count == 0 && !_loading)
+        {
+            <p class="text-muted small mt-2">No verses found for "@_searched".</p>
+        }
+        else
+        {
+            <div class="list-group mt-2 bible-search-results">
+                @foreach (var hit in _hits)
+                {
+                    <button type="button" class="list-group-item list-group-item-action" @onclick="() => OnVerseSelected.InvokeAsync(hit)">
+                        <div class="fw-semibold">@(hit.Passage?.Reference is { Length: > 0 } human ? human : hit.PassageId)</div>
+                        @if (hit.Passage is not null)
+                        {
+                            <div class="small">@hit.Passage.Content</div>
+                        }
+                        else
+                        {
+                            <div class="small text-muted">Text unavailable in this version.</div>
+                        }
+                    </button>
+                }
+            </div>
+        }
+
+        @if (_page.NextPageToken is not null)
+        {
+            <button type="button" class="btn btn-sm btn-outline-secondary mt-2" disabled="@_loading" @onclick="LoadMoreAsync">Load more</button>
+        }
+    }
+
+    @if (_loading)
+    {
+        <div class="small text-muted mt-2">Searching…</div>
+    }
+</div>

@@ -4,7 +4,7 @@ Part of the [Bible Platform SDK for .NET](../README.md).
 
 Business-logic services for the [Bible Platform SDK](https://github.com/kevinRForshey/BiblePlatformDotNetSDK).
 
-Provides `VersionService`, `PassageService`, `BookService`, `ChapterService`, `HighlightService`, and `BibleReaderStateService` — the stateful layer between the raw HTTP client ([`BiblePlatform.API`](../Platform.API/README.md), using types from [`BiblePlatform.API.Models`](../Platform.API.Models/README.md)) and the Blazor component library ([`BiblePlatform.SDK.Components`](../Platform.SDK.Components/README.md)).
+Provides `VersionService`, `PassageService`, `BookService`, `ChapterService`, `HighlightService`, `SearchService`, and `BibleReaderStateService` — the stateful layer between the raw HTTP client ([`BiblePlatform.API`](../Platform.API/README.md), using types from [`BiblePlatform.API.Models`](../Platform.API.Models/README.md)) and the Blazor component library ([`BiblePlatform.SDK.Components`](../Platform.SDK.Components/README.md)).
 
 ## Installation
 
@@ -68,6 +68,28 @@ await highlightService.ClearHighlightsAsync(bibleId: 3034, passage: verseReferen
 to consume this service — it already handles sign-in checks, loading, and the color-picker UI. See
 that package's README for how to enable highlighting when composing your own reader instead of
 using `BibleReader` directly.
+
+## Searching verses
+
+The search API returns verse *references* only. `ISearchService.SearchVersesAsync` parses each into a
+typed `Reference` and fetches its plain text from the searched version (a few lookups at a time), so
+one call gives a page you can render directly:
+
+```csharp
+VerseSearchPage page = await searchService.SearchVersesAsync("love", versionId: 3034, pageSize: 10);
+
+foreach (VerseSearchHit hit in page.Verses)
+{
+    // hit.Passage is null if that verse isn't available in the version; the page still succeeds.
+    Console.WriteLine($"{hit.Passage?.Reference ?? hit.PassageId}: {hit.Passage?.Content}");
+}
+
+// page.NextPageToken, page.DidYouMean, and page.SearchInsteadFor carry through from the API.
+```
+
+`GetSuggestionsAsync(query, languageRanges)` returns completions for a partial query, or trending
+queries when the query is blank. For topic, image, video, or unified search, use `ISearchClient`
+from [`Platform.API`](../Platform.API/README.md) directly.
 
 ## Related packages
 

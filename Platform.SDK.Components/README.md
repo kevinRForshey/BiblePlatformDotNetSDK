@@ -34,7 +34,7 @@ See [`Platform.API`'s README](../Platform.API/README.md#oauth-setup-optional) fo
 [`Platform.SDK.Services`'s README](../Platform.SDK.Services/README.md) for the services `AddBibleComponents()` registers.
 
 `AddBibleComponents()` registers `IVersionService`, `IBookService`, `IChapterService`,
-`IPassageService`, `IHighlightService`, and `IBibleReaderStateService` as **scoped** — one instance
+`IPassageService`, `IHighlightService`, `ISearchService`, and `IBibleReaderStateService` as **scoped** — one instance
 per Blazor circuit/user. Every component below resolves these via `@inject`; none of them accept
 data as component parameters, so nothing renders correctly outside a DI container that has run
 `AddBibleComponents()`.
@@ -290,6 +290,32 @@ round-trip may not be visible in the SSR prerender scope `OnInitializedAsync` ra
 If you use `BibleReader` instead of composing `VerseComponent` directly, the same two checks apply —
 just compute `_highlightsEnabled` the same way and pass it as `BibleReader`'s `EnableHighlighting`
 parameter (this is exactly what `Home.razor` does).
+
+---
+
+### `BibleSearch`
+
+*Namespace:* `Platform.SDK.Components.BibleComponents`
+*Services used:* `ISearchService`
+
+A verse search box. Typing shows query suggestions (debounced); focusing the empty box shows
+trending searches. Results list each verse's human-readable reference and text, with did-you-mean
+corrections, a "showing results for" note when the API auto-corrected, and "Load more" paging.
+The input is capped at the API's 100-character query limit. Changing `VersionId` re-runs the
+current search in the new version.
+
+| Parameter | Type | Default | Description |
+|---|---|---|---|
+| `VersionId` | `int` | *(required)* | Bible version to search and show text from. |
+| `LanguageRanges` | `IReadOnlyList<string>` | `["en"]` | Language ranges for suggestions, in priority order. |
+| `PageSize` | `int` | `10` | Results per page. |
+| `Placeholder` | `string` | `"Search the Bible"` | Input placeholder and accessible label. |
+| `SuggestionDelay` | `TimeSpan` | 300 ms | Typing pause before suggestions are fetched. |
+| `OnVerseSelected` | `EventCallback<VerseSearchHit>` | — | Raised with the clicked result (`PassageId`, typed `Reference`, `Passage`). |
+
+```razor
+<BibleSearch VersionId="3034" OnVerseSelected="hit => Navigate(hit.Reference)" />
+```
 
 ---
 
