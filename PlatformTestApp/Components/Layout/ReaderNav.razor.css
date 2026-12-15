@@ -6,6 +6,7 @@
     background: #0f1117;
     border-bottom: 2px solid #1e3a5f;
     padding: 0.7rem 1.75rem;
+    flex-wrap: wrap;
     font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
     gap: 1rem;
 }
@@ -29,6 +30,8 @@
 
 .yv-nav-links {
     display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
     align-items: center;
     gap: 0.25rem;
 }

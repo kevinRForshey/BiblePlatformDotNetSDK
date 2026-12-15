@@ -1,0 +1,320 @@
+@page "/search"
+@using Platform.API.Clients
+@rendermode InteractiveServer
+@implements IDisposable
+@inject ISearchClient SearchClient
+@inject IImageClient ImageClient
+
+<PageTitle>Search — Bible Platform SDK sample app</PageTitle>
+
+<div class="demo-page">
+    <DemoHeader Tag="ISearchClient" Title="Search">
+        Every search endpoint: query suggestions (as you type, or trending), unified search across verses,
+        topics, images, and videos, and the dedicated per-type searches, including
+        <code>SearchVideosAsync</code> with full video metadata. Queries are capped at 100 characters.
+    </DemoHeader>
+
+    <div class="demo-body">
+        <section class="demo-card">
+            <form class="demo-form" @onsubmit="SearchAsync" @onsubmit:preventDefault>
+                <div class="demo-field demo-field--wide">
+                    <label for="q">Query</label>
+                    <input id="q" class="demo-input" value="@_query" @oninput="OnQueryInput" maxlength="120"
+                           placeholder="love, John 3:16, forgiveness…" autocomplete="off" />
+                </div>
+                <div class="demo-field">
+                    <label for="bible">Bible id</label>
+                    <input id="bible" class="demo-input" type="number" min="1" @bind="_bibleId" />
+                </div>
+                <div class="demo-field">
+                    <label for="lang">Language ranges</label>
+                    <input id="lang" class="demo-input" @bind="_languageRanges" />
+                </div>
+                <button class="demo-btn" type="submit" disabled="@_loading">Search</button>
+                <button class="demo-btn demo-btn--ghost" type="button" @onclick="TrendingAsync">Trending</button>
+            </form>
+
+            @if (_suggestions.Count > 0)
+            {
+                <div class="demo-chips" style="margin-top: 0.75rem">
+                    <span class="demo-label">Suggestions</span>
+                    @foreach (var s in _suggestions)
+                    {
+                        <button type="button" class="demo-chip" title="@s.Source" @onclick="() => UseSuggestionAsync(s.Text)">@s.Text</button>
+                    }
+                </div>
+            }
+        </section>
+
+        <DemoError Error="_error" />
+
+        @if (_searched is not null)
+        {
+            <nav class="demo-tabs" aria-label="Result type">
+                @foreach (var tab in Enum.GetValues<Tab>())
+                {
+                    <button class="demo-tab @(_tab == tab ? "demo-tab--active" : "")" @onclick="() => SwitchTabAsync(tab)">@tab</button>
+                }
+            </nav>
+
+            @if (_didYouMean.Count > 0 || _searchInsteadFor is not null || _userIntent is not null)
+            {
+                <div class="demo-info">
+                    @if (_searchInsteadFor is not null)
+                    {
+                        <div>Showing results for <strong>@_searchInsteadFor</strong>.</div>
+                    }
+                    @if (_didYouMean.Count > 0)
+                    {
+                        <div>
+                            Did you mean:
+                            @foreach (var d in _didYouMean)
+                            {
+                                <button type="button" class="demo-chip" @onclick="() => UseSuggestionAsync(d)">@d</button>
+                            }
+                        </div>
+                    }
+                    @if (_userIntent is not null)
+                    {
+                        <div class="demo-muted">Inferred intent: <span class="demo-code">@_userIntent</span></div>
+                    }
+                </div>
+            }
+
+            <section class="demo-card">
+                @switch (_tab)
+                {
+                    case Tab.Everything when _unified is not null:
+                        <h3>Verses (@_unified.Verses.Count)</h3>
+                        <div class="demo-chips">
+                            @foreach (var v in _unified.Verses) { <span class="demo-chip">@v.Reference</span> }
+                        </div>
+                        <h3>Topics (@_unified.Topics.Count)</h3>
+                        <ul class="demo-list">
+                            @foreach (var t in _unified.Topics) { <li class="demo-list-item">@t.Text <span class="demo-muted">@string.Join(", ", t.Subtopics)</span></li> }
+                        </ul>
+                        <h3>Images (@_unified.Images.Count)</h3>
+                        <div class="demo-chips">
+                            @foreach (var i in _unified.Images) { <span class="demo-chip">@i.PassageId</span> }
+                        </div>
+                        <h3>Videos (@_unified.Videos.Count)</h3>
+                        <p class="demo-muted">Unified search returns ids only; open one to resolve it through <code>IVideoClient</code>.</p>
+                        <div class="demo-chips">
+                            @foreach (var v in _unified.Videos) { <a class="demo-chip" href="/videos?id=@Uri.EscapeDataString(v.Id)">@v.Id</a> }
+                        </div>
+                        break;
+
+                    case Tab.Verses:
+                        <div class="demo-chips">
+                            @foreach (var v in _verses) { <span class="demo-chip">@v.Reference</span> }
+                        </div>
+                        <EmptyOrMore Count="_verses.Count" HasMore="_nextToken is not null" Loading="_loading" OnMore="MoreAsync" />
+                        break;
+
+                    case Tab.Topics:
+                        <ul class="demo-list">
+                            @foreach (var t in _topics) { <li class="demo-list-item">@t.Text <span class="demo-muted">@string.Join(", ", t.Subtopics)</span></li> }
+                        </ul>
+                        <EmptyOrMore Count="_topics.Count" HasMore="false" Loading="_loading" OnMore="MoreAsync" />
+                        break;
+
+                    case Tab.Images:
+                        <div class="demo-grid">
+                            @foreach (var i in _images)
+                            {
+                                <figure class="demo-tile" style="cursor: default; margin: 0">
+                                    @if (_imageUrls.TryGetValue(i.Id, out var url))
+                                    {
+                                        <img src="@url" alt="Verse art for @i.PassageId" loading="lazy" />
+                                    }
+                                    <figcaption class="demo-tile-body">@i.PassageId</figcaption>
+                                </figure>
+                            }
+                        </div>
+                        <EmptyOrMore Count="_images.Count" HasMore="_nextToken is not null" Loading="_loading" OnMore="MoreAsync" />
+                        break;
+
+                    case Tab.Videos:
+                        <div class="demo-grid">
+                            @foreach (var v in _videos)
+                            {
+                                <a class="demo-tile" href="/videos?id=@Uri.EscapeDataString(v.Id)" style="text-decoration: none">
+                                    <img src="@v.Thumbnail?.Url" alt="" loading="lazy" />
+                                    <div class="demo-tile-body">@(v.Title ?? "(untitled)") <span class="demo-muted">@(v.Runtime)s</span></div>
+                                </a>
+                            }
+                        </div>
+                        <EmptyOrMore Count="_videos.Count" HasMore="_nextToken is not null" Loading="_loading" OnMore="MoreAsync" />
+                        break;
+                }
+            </section>
+        }
+    </div>
+</div>
+
+@code {
+    private enum Tab { Everything, Verses, Topics, Images, Videos }
+
+    private const int PageSize = 12;
+
+    private string _query = string.Empty;
+    private int _bibleId = 3034;
+    private string _languageRanges = "en";
+
+    private string? _searched;
+    private Tab _tab = Tab.Everything;
+    private bool _loading;
+    private Exception? _error;
+
+    private IReadOnlyList<SearchQuerySuggestion> _suggestions = [];
+    private CancellationTokenSource? _suggestCts;
+
+    private UnifiedSearchResult? _unified;
+    private readonly List<SearchVerse> _verses = [];
+    private readonly List<SearchTopic> _topics = [];
+    private readonly List<SearchImage> _images = [];
+    private readonly Dictionary<string, string> _imageUrls = [];
+    private readonly List<Video> _videos = [];
+    private string? _nextToken;
+
+    private IReadOnlyList<string> _didYouMean = [];
+    private string? _searchInsteadFor;
+    private string? _userIntent;
+
+    private IReadOnlyList<string> Ranges => DemoInput.CommaList(_languageRanges) ?? ["*"];
+
+    // Suggestions as you type, debounced so each keystroke doesn't fire a request.
+    private async Task OnQueryInput(ChangeEventArgs e)
+    {
+        _query = e.Value?.ToString() ?? string.Empty;
+        _suggestCts?.Cancel();
+        _suggestCts = new CancellationTokenSource();
+        var token = _suggestCts.Token;
+
+        try
+        {
+            await Task.Delay(300, token);
+            _suggestions = string.IsNullOrWhiteSpace(_query)
+                ? []
+                : await SearchClient.GetSearchQueriesAsync(Ranges, _query, cancellationToken: token);
+        }
+        catch (OperationCanceledException)
+        {
+            // A newer keystroke superseded this lookup.
+        }
+        catch (Exception ex)
+        {
+            _error = ex;
+        }
+    }
+
+    private async Task TrendingAsync()
+    {
+        _error = null;
+        try
+        {
+            _suggestions = await SearchClient.GetSearchQueriesAsync(Ranges, trending: true);
+        }
+        catch (Exception ex)
+        {
+            _error = ex;
+        }
+    }
+
+    private Task UseSuggestionAsync(string text)
+    {
+        _query = text;
+        return SearchAsync();
+    }
+
+    private Task SearchAsync()
+    {
+        _suggestCts?.Cancel();
+        _suggestions = [];
+        _searched = _query;
+        return LoadTabAsync(reset: true);
+    }
+
+    private Task SwitchTabAsync(Tab tab)
+    {
+        _tab = tab;
+        return LoadTabAsync(reset: true);
+    }
+
+    private Task MoreAsync() => LoadTabAsync(reset: false);
+
+    private async Task LoadTabAsync(bool reset)
+    {
+        if (_searched is null) return;
+
+        if (reset)
+        {
+            _unified = null;
+            _verses.Clear();
+            _topics.Clear();
+            _images.Clear();
+            _videos.Clear();
+            _nextToken = null;
+            _didYouMean = [];
+            _searchInsteadFor = null;
+            _userIntent = null;
+        }
+
+        _loading = true;
+        _error = null;
+        try
+        {
+            switch (_tab)
+            {
+                case Tab.Everything:
+                    _unified = await SearchClient.SearchUnifiedAsync(_searched, _bibleId, Ranges);
+                    (_didYouMean, _searchInsteadFor, _userIntent) = (_unified.DidYouMean, _unified.SearchInsteadFor, _unified.UserIntent);
+                    break;
+
+                case Tab.Verses:
+                    var verses = await SearchClient.SearchVersesAsync(_searched, _bibleId, _userIntent, _nextToken, PageSize);
+                    _verses.AddRange(verses.Verses);
+                    _nextToken = verses.NextPageToken;
+                    (_didYouMean, _searchInsteadFor, _userIntent) = (verses.DidYouMean, verses.SearchInsteadFor, verses.UserIntent);
+                    break;
+
+                case Tab.Topics:
+                    var topics = await SearchClient.SearchTopicsAsync(_searched, Ranges);
+                    _topics.AddRange(topics.Topics);
+                    (_didYouMean, _searchInsteadFor) = (topics.DidYouMean, topics.SearchInsteadFor);
+                    break;
+
+                case Tab.Images:
+                    var images = await SearchClient.SearchImagesAsync(_searched, _bibleId, _nextToken, PageSize);
+                    _images.AddRange(images.Images);
+                    _nextToken = images.NextPageToken;
+                    // Image search returns ids; resolve each to its rendered URL through IImageClient.
+                    var lookups = images.Images.Select(async i => (i.Id, (await ImageClient.GetImageAsync(i.Id)).ImageUrl));
+                    foreach (var (id, url) in await Task.WhenAll(lookups))
+                        _imageUrls[id] = url;
+                    break;
+
+                case Tab.Videos:
+                    var videos = await SearchClient.SearchVideosAsync(_searched, pageToken: _nextToken, pageSize: PageSize);
+                    _videos.AddRange(videos.Videos);
+                    _nextToken = videos.NextPageToken;
+                    (_didYouMean, _searchInsteadFor, _userIntent) = (videos.DidYouMean, videos.SearchInsteadFor, videos.UserIntent);
+                    break;
+            }
+        }
+        catch (Exception ex)
+        {
+            _error = ex;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    public void Dispose()
+    {
+        _suggestCts?.Cancel();
+        _suggestCts?.Dispose();
+    }
+}

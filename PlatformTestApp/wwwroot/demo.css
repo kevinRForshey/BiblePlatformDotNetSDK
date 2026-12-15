@@ -1,0 +1,112 @@
+/* Shared look for the SDK feature demo pages (Versions, Search, Videos, Organizations, Audio, Notes).
+   Matches the dark palette of the Custom Builder page. Global (not CSS-isolated) so the small shared
+   components in Components/Shared and every demo page can use the same classes. */
+
+.demo-page {
+    color-scheme: dark;
+    background: #0d1117;
+    color: #e6edf3;
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    margin: -1.1rem -1.5rem 0;
+    min-height: calc(100vh - 52px);
+    padding: 2rem 2rem 4rem;
+}
+
+.demo-page a { color: #58a6ff; }
+
+.demo-header { max-width: 960px; margin: 0 auto 1.75rem; }
+.demo-header-top { display: flex; justify-content: space-between; align-items: center; gap: 1rem; margin-bottom: 0.6rem; }
+.demo-tag {
+    display: inline-block; padding: 0.2rem 0.65rem; border-radius: 3px;
+    border: 1px solid #f59e0b66; background: #2d1c0033; color: #f59e0b;
+    font: 700 0.68rem 'Consolas', 'Courier New', monospace; letter-spacing: 0.12em;
+}
+.demo-title { font-size: 1.7rem; font-weight: 700; margin: 0 0 0.35rem; }
+.demo-subtitle { color: #8b949e; margin: 0; max-width: 70ch; }
+.demo-subtitle code, .demo-page code { color: #d2a8ff; background: #161b22; padding: 0 0.25rem; border-radius: 3px; }
+
+.demo-body { max-width: 960px; margin: 0 auto; display: flex; flex-direction: column; gap: 1.25rem; }
+
+.demo-card { background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 1rem 1.25rem; }
+.demo-card h2 { font-size: 1.05rem; font-weight: 600; margin: 0 0 0.75rem; }
+.demo-card h3 { font-size: 0.95rem; font-weight: 600; margin: 0.75rem 0 0.5rem; color: #c9d1d9; }
+
+.demo-form { display: flex; flex-wrap: wrap; gap: 0.75rem 1rem; align-items: flex-end; }
+.demo-field { display: flex; flex-direction: column; gap: 0.25rem; min-width: 9rem; flex: 1 1 9rem; }
+.demo-field--wide { flex: 3 1 18rem; }
+.demo-field label, .demo-label { font-size: 0.75rem; color: #8b949e; text-transform: uppercase; letter-spacing: 0.06em; }
+.demo-check { display: flex; align-items: center; gap: 0.4rem; font-size: 0.88rem; color: #c9d1d9; }
+.demo-input, .demo-page select, .demo-page textarea {
+    background: #0d1117; color: #e6edf3; border: 1px solid #30363d; border-radius: 6px;
+    padding: 0.4rem 0.6rem; font-size: 0.9rem; width: 100%;
+}
+.demo-page textarea { min-height: 6rem; resize: vertical; }
+.demo-input:focus, .demo-page select:focus, .demo-page textarea:focus { outline: 2px solid #1f6feb; border-color: #1f6feb; }
+
+.demo-btn {
+    background: #238636; color: #fff; border: 1px solid #2ea043; border-radius: 6px;
+    padding: 0.4rem 0.9rem; font-size: 0.88rem; font-weight: 600; cursor: pointer; white-space: nowrap;
+}
+.demo-btn:hover:not(:disabled) { background: #2ea043; }
+.demo-btn:disabled { opacity: 0.5; cursor: default; }
+.demo-btn--ghost { background: transparent; border-color: #30363d; color: #c9d1d9; }
+.demo-btn--ghost:hover:not(:disabled) { background: #21262d; }
+.demo-btn--danger { background: transparent; border-color: #da363380; color: #ff7b72; }
+.demo-btn--danger:hover:not(:disabled) { background: #da363326; }
+.demo-btn--sm { padding: 0.2rem 0.55rem; font-size: 0.78rem; }
+
+.demo-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+
+.demo-tabs { display: flex; flex-wrap: wrap; gap: 0.25rem; border-bottom: 1px solid #30363d; }
+.demo-tab {
+    background: none; border: none; border-bottom: 2px solid transparent; color: #8b949e;
+    padding: 0.45rem 0.85rem; font-size: 0.88rem; cursor: pointer;
+}
+.demo-tab--active { color: #e6edf3; border-bottom-color: #f78166; }
+
+.demo-error { border: 1px solid #da363380; background: #da36331a; color: #ffa198; border-radius: 6px; padding: 0.6rem 0.85rem; font-size: 0.88rem; }
+.demo-info { border: 1px solid #1f6feb80; background: #1f6feb1a; color: #a5d6ff; border-radius: 6px; padding: 0.6rem 0.85rem; font-size: 0.88rem; }
+.demo-muted { color: #8b949e; font-size: 0.85rem; }
+.demo-code { font-family: 'Consolas', 'Courier New', monospace; font-size: 0.8rem; color: #d2a8ff; word-break: break-all; }
+
+.demo-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; }
+.demo-list-item {
+    display: flex; justify-content: space-between; align-items: center; gap: 0.75rem;
+    padding: 0.5rem 0.7rem; border: 1px solid #30363d; border-radius: 6px; background: #0d1117;
+}
+.demo-list-item--button { cursor: pointer; text-align: left; color: inherit; width: 100%; }
+.demo-list-item--button:hover { border-color: #58a6ff; }
+.demo-list-item--active { border-color: #f78166; background: #f781661a; }
+
+.demo-chips { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.demo-chip {
+    display: inline-block; padding: 0.15rem 0.6rem; border-radius: 2rem; border: 1px solid #30363d;
+    background: #21262d; color: #c9d1d9; font-size: 0.78rem; cursor: default;
+}
+button.demo-chip { cursor: pointer; }
+button.demo-chip:hover { border-color: #58a6ff; color: #fff; }
+.demo-chip--active { border-color: #f78166; color: #fff; background: #f781662e; }
+
+.demo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 0.85rem; }
+.demo-tile {
+    border: 1px solid #30363d; border-radius: 8px; overflow: hidden; background: #0d1117;
+    cursor: pointer; text-align: left; color: inherit; padding: 0;
+}
+.demo-tile:hover { border-color: #58a6ff; }
+.demo-tile img { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: block; background: #21262d; }
+.demo-tile-body { padding: 0.5rem 0.65rem; font-size: 0.85rem; }
+
+.demo-table { width: 100%; border-collapse: collapse; font-size: 0.86rem; }
+.demo-table th { text-align: left; color: #8b949e; font-weight: 600; border-bottom: 1px solid #30363d; padding: 0.35rem 0.5rem; }
+.demo-table td { border-bottom: 1px solid #21262d; padding: 0.35rem 0.5rem; vertical-align: top; }
+
+.demo-split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 1.25rem; }
+
+.demo-media { width: 100%; max-height: 60vh; background: #000; border-radius: 6px; }
+
+.demo-swatch { display: inline-block; width: 0.85rem; height: 0.85rem; border-radius: 3px; vertical-align: middle; border: 1px solid #30363d; }
+
+@media (max-width: 760px) {
+    .demo-page { padding: 1.25rem 1rem 3rem; }
+    .demo-split { grid-template-columns: 1fr; }
+}

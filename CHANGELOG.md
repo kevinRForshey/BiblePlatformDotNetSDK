@@ -7,6 +7,12 @@ git tags (see `README.md` — "Versioning & Releases").
 ## [Unreleased]
 
 ### Added
+- `PlatformTestApp` feature-demo pages, one per new SDK surface: `/versions`
+  (`BibleVersionsQuery`), `/search` (every `ISearchClient` endpoint, including video search),
+  `/videos` (`IVideoClient`), `/organizations` (`OrganizationsQuery` and playlists), `/audio`
+  (`IAudioBibleClient`, with verse-timing highlight and per-verse playback), and `/notes`
+  (`INoteClient` create/edit/delete, edits sent as a changed-fields-only `PATCH`). `/auth/login`
+  now accepts a local-only `returnUrl`, so signing in from a page returns to it.
 - `INoteClient` for the signed-in user's notes (`/v1/notes`): `GetNotesAsync(NotesQuery)` (overlapping
   `passage_id`, `bible_id`, paging; 204 → empty page), `GetNoteAsync`, `CreateNoteAsync(CreateNoteRequest)`
   (idempotent via an auto-generated or caller-supplied `RequestId`), `UpdateNoteAsync(UpdateNoteRequest)`

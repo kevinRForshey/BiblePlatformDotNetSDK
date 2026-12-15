@@ -28,6 +28,12 @@ public sealed class ApiClientBoundaryTests
 
         forbiddenTypeNames.Should().NotBeEmpty("the reflection discovery should find at least the known client interfaces");
 
+        // The sample app's SDK feature-demo pages exist to show the Platform.API clients themselves:
+        // per ADR 0006 the newer categories have no Platform.SDK.Services wrapper, so calling the
+        // client is the supported way to use them. Exempted by explicit name so the reader pages and
+        // any new page still have to go through Platform.SDK.Services.
+        var exemptFiles = FeatureDemoPages(repoRoot);
+
         var forbiddenPatterns = new List<string>
         {
             @"\busing\s+Platform\.API\.Clients\s*;"
@@ -45,7 +51,8 @@ public sealed class ApiClientBoundaryTests
                 .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal)
                          && !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}", StringComparison.Ordinal))
                 .Where(f => f.EndsWith(".cs", StringComparison.OrdinalIgnoreCase)
-                         || f.EndsWith(".razor", StringComparison.OrdinalIgnoreCase));
+                         || f.EndsWith(".razor", StringComparison.OrdinalIgnoreCase))
+                .Where(f => !exemptFiles.Contains(f, StringComparer.Ordinal));
 
             foreach (var file in files)
             {
@@ -58,7 +65,8 @@ public sealed class ApiClientBoundaryTests
         }
 
         violations.Should().BeEmpty(
-            "UI and app projects should call YouVersion only through Platform.SDK.Services abstractions.");
+            "UI and app projects should call YouVersion only through Platform.SDK.Services abstractions " +
+            "(the PlatformTestApp feature-demo pages are the only exempt files; see ADR 0006).");
     }
 
     [Fact]
@@ -80,7 +88,9 @@ public sealed class ApiClientBoundaryTests
         {
             Path.Combine(repoRoot, "PlatformTestApp", "Program.cs"),
             Path.Combine(repoRoot, "PlatformTestApp", "Auth", "OAuthCallbackHandlers.cs"),
-            Path.Combine(repoRoot, "PlatformTestApp", "Auth", "SessionTokenProvider.cs")
+            Path.Combine(repoRoot, "PlatformTestApp", "Auth", "SessionTokenProvider.cs"),
+            // Shows BibleApiException's status/body for the feature-demo pages' direct client calls.
+            Path.Combine(repoRoot, "PlatformTestApp", "Components", "Shared", "DemoError.razor")
         };
 
         var forbiddenTypeNames = typeof(ITokenProvider).Assembly.GetTypes()
@@ -123,7 +133,13 @@ public sealed class ApiClientBoundaryTests
 
         violations.Should().BeEmpty(
             "UI and app projects should call YouVersion OAuth/exception handling only through Platform.SDK.Services abstractions " +
-            "(Program.cs and Auth/SessionTokenProvider.cs are the only exempt composition-root/extension-point files).");
+            "(Program.cs, Auth/OAuthCallbackHandlers.cs, Auth/SessionTokenProvider.cs, and the feature-demo pages' " +
+            "Components/Shared/DemoError.razor are the only exempt files).");
     }
+
+    private static string[] FeatureDemoPages(string repoRoot)
+        => new[] { "Versions", "Search", "Videos", "Organizations", "AudioBibles", "Notes" }
+            .Select(page => Path.Combine(repoRoot, "PlatformTestApp", "Components", "Pages", page + ".razor"))
+            .ToArray();
 }
 

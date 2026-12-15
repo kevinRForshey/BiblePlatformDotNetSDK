@@ -36,5 +36,10 @@ client directly.
   resolving an `image_id` through `IImageClient` in one call, floated but not committed to when
   these categories were first built), add the wrapper then, scoped to that specific need, rather
   than wrapping all nine preemptively.
+- `PlatformTestApp`'s SDK feature-demo pages (`Versions`, `Search`, `Videos`, `Organizations`,
+  `AudioBibles`, `Notes`, plus the shared `DemoError` component) call `Platform.API` clients
+  directly for the same reason, and are named exemptions in `ApiClientBoundaryTests`. The reader
+  pages, and any page not on that list, still go through `Platform.SDK.Services` (ADR 0001).
+  Later client-only categories (Videos, Audio Bibles, Notes) follow this same default.
 - This decision is specific to these nine categories as of 2026-11-01; it doesn't forbid adding a
   Services wrapper for a *future* category where one is actually warranted.

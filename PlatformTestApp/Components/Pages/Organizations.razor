@@ -1,0 +1,220 @@
+@page "/organizations"
+@using Platform.API.Clients
+@rendermode InteractiveServer
+@inject IOrganizationClient OrganizationClient
+
+<PageTitle>Organizations — Bible Platform SDK sample app</PageTitle>
+
+<div class="demo-page">
+    <DemoHeader Tag="IOrganizationClient · OrganizationsQuery" Title="Organizations &amp; Playlists">
+        Publishers from <code>GetOrganizationsAsync(OrganizationsQuery)</code> (optionally only those publishing
+        given Bible ids), with each one's details, Bible versions, and video playlists
+        (<code>GetOrganizationPlaylistsAsync</code> / <code>GetOrganizationPlaylistAsync</code>). Playlist
+        videos open on the Videos page.
+    </DemoHeader>
+
+    <div class="demo-body">
+        <section class="demo-card">
+            <form class="demo-form" @onsubmit="SearchAsync" @onsubmit:preventDefault>
+                <div class="demo-field demo-field--wide">
+                    <label for="bibles">Publishes Bible ids</label>
+                    <input id="bibles" class="demo-input" @bind="_bibleIds" placeholder="e.g. 111, 3034 (blank = all)" />
+                </div>
+                <div class="demo-field">
+                    <label for="lang">Accept-Language</label>
+                    <input id="lang" class="demo-input" @bind="_acceptLanguage" placeholder="e.g. es" />
+                </div>
+                <button class="demo-btn" type="submit" disabled="@_loading">List organizations</button>
+            </form>
+        </section>
+
+        <DemoError Error="_error" />
+
+        <div class="demo-split">
+            @if (_page is not null)
+            {
+                <section class="demo-card">
+                    <h2>@_organizations.Count organization(s)</h2>
+                    <ul class="demo-list">
+                        @foreach (var o in _organizations)
+                        {
+                            <li>
+                                <button type="button" class="demo-list-item demo-list-item--button @(o.Id == _selected?.Id ? "demo-list-item--active" : "")"
+                                        @onclick="() => OpenAsync(o.Id)">
+                                    @o.Name
+                                </button>
+                            </li>
+                        }
+                    </ul>
+                    <EmptyOrMore Count="_organizations.Count" HasMore="_page.NextPageToken is not null" Loading="_loading" OnMore="MoreAsync" />
+                </section>
+            }
+
+            @if (_selected is not null)
+            {
+                <section class="demo-card">
+                    <h2>@_selected.Name</h2>
+                    @if (!string.IsNullOrWhiteSpace(_selected.Description))
+                    {
+                        <p>@_selected.Description</p>
+                    }
+                    <table class="demo-table">
+                        <tbody>
+                            <tr><th>Id</th><td class="demo-code">@_selected.Id</td></tr>
+                            <tr><th>Language</th><td>@_selected.PrimaryLanguage</td></tr>
+                            <tr><th>Website</th><td>@if (_selected.WebsiteUrl is { } url) { <a href="@url" target="_blank" rel="noopener">@url</a> }</td></tr>
+                            <tr><th>Location</th><td>@_selected.Address?.FormattedLocality</td></tr>
+                        </tbody>
+                    </table>
+
+                    <h3>Bible versions (@_bibles.Count)</h3>
+                    <div class="demo-chips">
+                        @foreach (var b in _bibles) { <span class="demo-chip" title="@b.Title">@b.Id · @b.Abbreviation</span> }
+                    </div>
+
+                    <h3>Video playlists (@_playlists.Count)</h3>
+                    @if (_playlists.Count == 0)
+                    {
+                        <p class="demo-muted">No playlists this app is licensed for.</p>
+                    }
+                    <ul class="demo-list">
+                        @foreach (var p in _playlists)
+                        {
+                            <li>
+                                <button type="button" class="demo-list-item demo-list-item--button @(p.Id == _playlist?.Id ? "demo-list-item--active" : "")"
+                                        @onclick="() => OpenPlaylistAsync(p.Id)">
+                                    <span>@(p.Title ?? $"Playlist {p.Id}") <span class="demo-muted">@p.Type</span></span>
+                                    <span class="demo-muted">@(p.Total ?? p.Videos.Count) video(s)</span>
+                                </button>
+                            </li>
+                        }
+                    </ul>
+
+                    @if (_playlist is not null)
+                    {
+                        <h3>@(_playlist.Title ?? $"Playlist {_playlist.Id}")</h3>
+                        @if (!string.IsNullOrWhiteSpace(_playlist.Description))
+                        {
+                            <p class="demo-muted">@_playlist.Description</p>
+                        }
+                        <div class="demo-actions">
+                            <a class="demo-btn" href="/videos?org=@Uri.EscapeDataString(_selected.Id)&playlist=@_playlist.Id">Browse these videos</a>
+                        </div>
+                        <div class="demo-chips" style="margin-top: 0.5rem">
+                            @foreach (var id in _playlist.Videos) { <a class="demo-chip" href="/videos?id=@Uri.EscapeDataString(id)">@id</a> }
+                        </div>
+                    }
+                </section>
+            }
+        </div>
+    </div>
+</div>
+
+@code {
+    [SupplyParameterFromQuery(Name = "id")] public string? OrganizationId { get; set; }
+
+    private string _bibleIds = string.Empty;
+    private string _acceptLanguage = string.Empty;
+
+    private OrganizationsQuery? _query;
+    private PagedResult<Organization>? _page;
+    private readonly List<Organization> _organizations = [];
+
+    private Organization? _selected;
+    private IReadOnlyList<OrganizationBible> _bibles = [];
+    private IReadOnlyList<Playlist> _playlists = [];
+    private Playlist? _playlist;
+
+    private Exception? _error;
+    private bool _loading;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await SearchAsync();
+        if (OrganizationId is not null)
+            await OpenAsync(OrganizationId);
+    }
+
+    private Task SearchAsync()
+    {
+        _error = null;
+        try
+        {
+            _query = new OrganizationsQuery
+            {
+                BibleIds = DemoInput.IntList(_bibleIds),
+                PageSize = 15,
+                AcceptLanguage = DemoInput.OrNull(_acceptLanguage),
+            };
+        }
+        catch (ArgumentException ex)
+        {
+            _error = ex;
+            return Task.CompletedTask;
+        }
+
+        _organizations.Clear();
+        return LoadAsync(_query);
+    }
+
+    private Task MoreAsync()
+        => _query is null || _page?.NextPageToken is null
+            ? Task.CompletedTask
+            : LoadAsync(_query with { PageToken = _page.NextPageToken });
+
+    private async Task LoadAsync(OrganizationsQuery query)
+    {
+        _loading = true;
+        _error = null;
+        try
+        {
+            _page = await OrganizationClient.GetOrganizationsAsync(query);
+            _organizations.AddRange(_page.Data);
+        }
+        catch (Exception ex)
+        {
+            _error = ex;
+        }
+        finally
+        {
+            _loading = false;
+        }
+    }
+
+    private async Task OpenAsync(string id)
+    {
+        _error = null;
+        _playlist = null;
+        var language = DemoInput.OrNull(_acceptLanguage);
+        try
+        {
+            // Independent calls, so run them together.
+            var organization = OrganizationClient.GetOrganizationAsync(id, language);
+            var bibles = OrganizationClient.GetOrganizationBiblesAsync(id, pageSize: 50);
+            var playlists = OrganizationClient.GetOrganizationPlaylistsAsync(id, new OrganizationPlaylistsQuery { AcceptLanguage = language });
+            await Task.WhenAll(organization, bibles, playlists);
+
+            _selected = organization.Result;
+            _bibles = bibles.Result.Data;
+            _playlists = playlists.Result.Data;
+        }
+        catch (Exception ex)
+        {
+            _error = ex;
+        }
+    }
+
+    private async Task OpenPlaylistAsync(int playlistId)
+    {
+        if (_selected is null) return;
+        _error = null;
+        try
+        {
+            _playlist = await OrganizationClient.GetOrganizationPlaylistAsync(_selected.Id, playlistId, DemoInput.OrNull(_acceptLanguage));
+        }
+        catch (Exception ex)
+        {
+            _error = ex;
+        }
+    }
+}

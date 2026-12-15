@@ -120,8 +120,20 @@ static IResult RedirectToAuthorize(IBibleOAuthClient oauthClient, HttpContext ct
 // OAuth login redirect endpoint — writes PKCE verifier to session then redirects
 // to the platform's authorization server. Must be a minimal API (not a Blazor page)
 // so HttpContext.Session is writable before the external redirect occurs.
-app.MapGet("/auth/login", (IBibleOAuthClient oauthClient, HttpContext ctx) =>
-    RedirectToAuthorize(oauthClient, ctx, requestedPermissions: null));
+// An optional ?returnUrl= (a local path only, e.g. "/notes") brings the user back to the page that
+// started sign-in instead of the home page.
+app.MapGet("/auth/login", (IBibleOAuthClient oauthClient, HttpContext ctx, string? returnUrl) =>
+{
+    if (IsLocalPath(returnUrl))
+        ctx.Session.SetString("auth_return_url", returnUrl!);
+    else
+        ctx.Session.Remove("auth_return_url");
+    return RedirectToAuthorize(oauthClient, ctx, requestedPermissions: null);
+});
+
+// Only same-site paths: "/x" but not "//host" or "/\host" (protocol-relative), to avoid an open redirect.
+static bool IsLocalPath(string? url)
+    => !string.IsNullOrEmpty(url) && url[0] == '/' && (url.Length == 1 || (url[1] != '/' && url[1] != '\\'));
 
 // "Grant highlights access" for an already-signed-in user — same redirect as /auth/login, but
 // requesting "highlights". See RedirectToAuthorize for why this path is used instead of the
@@ -151,6 +163,11 @@ app.MapGet("/auth/callback-complete", async (IBibleOAuthClient oauthClient, Http
     ctx.Session.Remove("pkce_verifier");
     ctx.Session.Remove("oauth_state");
 
+    var returnUrl = ctx.Session.GetString("auth_return_url");
+    ctx.Session.Remove("auth_return_url");
+    var landing = IsLocalPath(returnUrl) ? returnUrl! : "/";
+    var separator = landing.Contains('?') ? '&' : '?';
+
     string? exchangeError = null;
 
     if (string.IsNullOrEmpty(code) || string.IsNullOrEmpty(verifier))
@@ -176,7 +193,7 @@ app.MapGet("/auth/callback-complete", async (IBibleOAuthClient oauthClient, Http
     }
 
     if (exchangeError is not null)
-        return Results.Redirect($"/?oauth_error={Uri.EscapeDataString(exchangeError)}&auth_mode=code");
+        return Results.Redirect($"{landing}{separator}oauth_error={Uri.EscapeDataString(exchangeError)}&auth_mode=code");
 
     // Defensive fallback only — /auth/login no longer requests permissions inline, so this should
     // rarely be present. Absent means "not requested," NOT "denied": treating it as denied would
@@ -184,7 +201,7 @@ app.MapGet("/auth/callback-complete", async (IBibleOAuthClient oauthClient, Http
     var grantedPermissions = ctx.Session.GetString("oauth_granted_permissions");
     ctx.Session.Remove("oauth_granted_permissions");
 
-    var redirect = "/?auth_mode=code";
+    var redirect = $"{landing}{separator}auth_mode=code";
     if (grantedPermissions is not null)
     {
         var highlightsGranted = grantedPermissions

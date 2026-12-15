@@ -21,8 +21,14 @@ app, so a real screenshot isn't a priority. Run the app locally (below) to see t
 |---|---|---|
 | Pre-built Reader | `/` ([`Home.razor`](Components/Pages/Home.razor)) | The all-in-one [`BibleReader`](../Platform.SDK.Components/README.md#biblereader) component — version/book/chapter/verse pickers, sign-in, and highlighting in one drop-in component. |
 | Custom Builder | `/custom-reader` ([`CustomReader.razor`](Components/Pages/CustomReader.razor)) | The same reading experience assembled by hand from the individual pickers ([`VersionPicker`](../Platform.SDK.Components/README.md#versionpicker), [`BookPicker`](../Platform.SDK.Components/README.md#bookpicker), [`ChapterPicker`](../Platform.SDK.Components/README.md#chapterpicker), [`VersePicker`](../Platform.SDK.Components/README.md#versepicker)) plus a direct `IPassageService` call and [`VerseComponent`](../Platform.SDK.Components/README.md#versecomponent) — the pattern to follow when `BibleReader`'s layout doesn't fit your app. |
+| Versions | `/versions` ([`Versions.razor`](Components/Pages/Versions.razor)) | `IBibleClient.GetVersionsAsync(BibleVersionsQuery)` — multiple language ranges, `all_available`, license filter, `fields[]` selection, `ReturnAll` (`page_size=*`), and token paging. Invalid combinations are passed through so the SDK's validation message is shown. |
+| Search | `/search` ([`Search.razor`](Components/Pages/Search.razor)) | `ISearchClient` — debounced query suggestions and trending queries, unified search (verses, topics, images, videos), and the per-type verse, topic, image, and video searches with paging and did-you-mean. |
+| Videos | `/videos` ([`Videos.razor`](Components/Pages/Videos.razor)) | `IVideoClient` — list filtered by language, organization, playlist, and `VideoRuntimeRange`; open one with `GetVideoAsync` and play its MP4 source. Deep links: `?id=`, `?org=&playlist=`. |
+| Organizations | `/organizations` ([`Organizations.razor`](Components/Pages/Organizations.razor)) | `IOrganizationClient` — `GetOrganizationsAsync(OrganizationsQuery)` with a Bible-id filter, organization details and Bibles, and video playlists (`GetOrganizationPlaylistsAsync` / `GetOrganizationPlaylistAsync`) linking to the Videos page. |
+| Audio Bibles | `/audio` ([`AudioBibles.razor`](Components/Pages/AudioBibles.razor)) | `IAudioBibleClient` — recordings by language / Bible / stable id, books and chapters, chapter playback, and verse timings (current-verse highlight, jump to verse, play one verse) via [`wwwroot/js/audioPlayer.js`](wwwroot/js/audioPlayer.js). |
+| Notes | `/notes` ([`Notes.razor`](Components/Pages/Notes.razor)) | `INoteClient` — the signed-in user's notes: list with passage/Bible filters, create, edit (a `PATCH` of only the changed fields via `UpdateNoteRequest` and `Optional<T>`, with blanked fields sent as `null`), and delete. Signing in from this page returns to it (`/auth/login?returnUrl=`). |
 
-Both pages also exercise:
+The two reader pages also exercise:
 
 - **OAuth/PKCE sign-in** via [`BibleAuth`](../Platform.SDK.Components/README.md#bibleauth) and the `/auth/login`, `/auth/logout`, and callback endpoints in [`Program.cs`](Program.cs) — the fully working reference implementation walked through step-by-step in the [OAuth/PKCE guide](../docs/oauth-guide.md).
 - **The `highlights` Data Exchange permission** — a separate consent step from sign-in itself. Each
@@ -73,7 +79,10 @@ additionally need the `BibleOAuth` values above.
 | [`Program.cs`](Program.cs) | DI wiring (`AddBibleApiClients`, `AddBibleOAuth`, `AddBibleComponents`) and the OAuth callback middleware/minimal API endpoints — the reference implementation the [OAuth guide](../docs/oauth-guide.md) walks through. |
 | [`Components/Pages/Home.razor`](Components/Pages/Home.razor) | The `/` all-in-one `BibleReader` demo. |
 | [`Components/Pages/CustomReader.razor`](Components/Pages/CustomReader.razor) + [`.razor.cs`](Components/Pages/CustomReader.razor.cs) | The `/custom-reader` manual-composition demo. |
-| [`Components/Layout/ReaderNav.razor`](Components/Layout/ReaderNav.razor) | Top nav switching between the two demo pages. |
+| [`Components/Layout/ReaderNav.razor`](Components/Layout/ReaderNav.razor) | Top nav linking the reader pages and the SDK feature demo pages. |
+| [`Components/Pages/`](Components/Pages) `Versions`, `Search`, `Videos`, `Organizations`, `AudioBibles`, `Notes` | One page per SDK client feature (see the table above). |
+| [`Components/Shared/`](Components/Shared) | Small helpers shared by the feature pages: page header, API-error display, "Load more" footer, input parsing, and playable-source selection. |
+| [`wwwroot/demo.css`](wwwroot/demo.css) | Shared dark theme for the feature pages. |
 | [`Auth/SessionTokenProvider.cs`](Auth/SessionTokenProvider.cs) | Example per-session `ITokenProvider` — required in any multi-user host, since the SDK's default `InMemoryTokenProvider` is a process-wide singleton. |
 | [`Auth/CircuitSessionKeyAccessor.cs`](Auth/CircuitSessionKeyAccessor.cs) | Resolves a stable per-browser key for a live Blazor Server circuit, which has no `HttpContext` of its own after the initial request. |
 | [`Auth/HighlightsPermissionStore.cs`](Auth/HighlightsPermissionStore.cs) | Example per-session store for whether the `highlights` Data Exchange permission has been granted. |
