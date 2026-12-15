@@ -7,6 +7,12 @@ git tags (see `README.md` — "Versioning & Releases").
 ## [Unreleased]
 
 ### Added
+- `IAudioBibleClient` covering all seven `GET /v1/audio-bibles` routes: list (`AudioBiblesQuery` —
+  `bible_id`, ordered `language_ranges[]`, up to 50 `stable_ids[]`, paging), get, index, books,
+  book, chapters, and the playable chapter (`AudioChapter` with HLS/MP3 `PlaybackSources`, duration,
+  and per-verse `AudioVerseTiming`s). Structure routes reuse `BibleIndex` / `IndexBook` /
+  `IndexChapter`. Registered by `AddBibleApiClients`. No caching decorator, since playback URLs are
+  signed and listing ids are per-response.
 - `IOrganizationClient.GetOrganizationPlaylistsAsync` / `GetOrganizationPlaylistAsync`
   (`GET /v1/organizations/{id}/playlists[/{playlist_id}]`) returning the new `Playlist` model, with
   `fields[]` selection, paging (including `page_size=*`), and `Accept-Language`, all via

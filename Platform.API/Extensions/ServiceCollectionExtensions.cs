@@ -93,6 +93,7 @@ public static class ServiceCollectionExtensions
         RegisterTypedClient<IPermissionClient, PermissionClient>(services, PermissionClientName);
         RegisterTypedClient<ISearchClient, SearchClient>(services);
         RegisterTypedClient<IVideoClient, VideoClient>(services);
+        RegisterTypedClient<IAudioBibleClient, AudioBibleClient>(services);
         return services;
     }
 
@@ -143,6 +144,7 @@ public static class ServiceCollectionExtensions
         RegisterTypedClient<IPermissionClient, PermissionClient>(services, PermissionClientName);
         RegisterTypedClient<ISearchClient, SearchClient>(services);
         RegisterTypedClient<IVideoClient, VideoClient>(services);
+        RegisterTypedClient<IAudioBibleClient, AudioBibleClient>(services);
 
         return services;
     }
