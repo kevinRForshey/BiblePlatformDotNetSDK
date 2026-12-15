@@ -20,6 +20,7 @@ for parsing scripture references such as `Reference` and `VerseRange`.
 - `IOrganizationClient` for publisher/organization metadata, their Bible versions, and their video playlists.
 - `IImageClient` for verse-art image discovery and metadata.
 - `IVerseOfTheDayClient` for the platform's verse-of-the-day calendar.
+- `INoteClient` for the signed-in user's notes: list (filter by overlapping passage and/or Bible), get, create, partial update (`UpdateNoteRequest` with `Optional<T>` fields, so "leave as is" and "clear" differ), and delete (requires OAuth).
 - `IPermissionClient` for the permissions a signed-in user has granted to an app (requires OAuth).
 - `ISearchClient` for query suggestions and unified/topic/verse/image/video search.
 - `IAudioBibleClient` for playable audio Bible recordings: listing/lookup by Bible, language, or stable id; book/chapter structure; and per-chapter HLS/MP3 playback sources with per-verse timings.

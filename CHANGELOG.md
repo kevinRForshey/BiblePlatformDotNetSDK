@@ -7,6 +7,15 @@ git tags (see `README.md` — "Versioning & Releases").
 ## [Unreleased]
 
 ### Added
+- `INoteClient` for the signed-in user's notes (`/v1/notes`): `GetNotesAsync(NotesQuery)` (overlapping
+  `passage_id`, `bible_id`, paging; 204 → empty page), `GetNoteAsync`, `CreateNoteAsync(CreateNoteRequest)`
+  (idempotent via an auto-generated or caller-supplied `RequestId`), `UpdateNoteAsync(UpdateNoteRequest)`
+  (PATCH), and `DeleteNoteAsync`. New models `Note`, `NotePassage`, `NoteStatus`. Registered by
+  `AddBibleApiClients`; `AddBibleOAuth` attaches the bearer token to its pipeline. Colors are validated
+  and lowercased, and fields the API would reject with a 400 are caught client-side.
+- `Optional<T>` (Platform.API.Models): a set-or-unset wrapper for partial updates, where an omitted
+  field (keep) and an explicit `null` (clear) mean different things. Assign values directly
+  (`Title = null`) via its implicit conversion.
 - `IAudioBibleClient` covering all seven `GET /v1/audio-bibles` routes: list (`AudioBiblesQuery` —
   `bible_id`, ordered `language_ranges[]`, up to 50 `stable_ids[]`, paging), get, index, books,
   book, chapters, and the playable chapter (`AudioChapter` with HLS/MP3 `PlaybackSources`, duration,
