@@ -9,14 +9,14 @@ using Xunit;
 
 namespace Platform.SDK.Components.Tests.Auth;
 
-public sealed class BibleAuthTests : TestContext
+public sealed class BibleAuthTests : BunitContext
 {
     private readonly Mock<IAuthSessionService> _authSessionService = new();
 
     private IRenderedComponent<BibleAuth> RenderAuth(Action<ComponentParameterCollectionBuilder<BibleAuth>>? configure = null)
     {
         Services.AddSingleton(_authSessionService.Object);
-        return configure is null ? RenderComponent<BibleAuth>() : RenderComponent<BibleAuth>(configure);
+        return configure is null ? Render<BibleAuth>() : Render<BibleAuth>(configure);
     }
 
     [Fact]

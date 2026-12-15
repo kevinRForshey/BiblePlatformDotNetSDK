@@ -9,7 +9,7 @@ using Xunit;
 
 namespace Platform.SDK.Components.Tests.BibleComponents;
 
-public sealed class BibleSearchTests : TestContext
+public sealed class BibleSearchTests : BunitContext
 {
     private const int VersionId = 3034;
 
@@ -29,7 +29,7 @@ public sealed class BibleSearchTests : TestContext
     private IRenderedComponent<BibleSearch> Render(Action<ComponentParameterCollectionBuilder<BibleSearch>>? configure = null)
     {
         Services.AddSingleton(_search.Object);
-        return RenderComponent<BibleSearch>(p =>
+        return Render<BibleSearch>(p =>
         {
             p.Add(c => c.VersionId, VersionId).Add(c => c.SuggestionDelay, TimeSpan.Zero);
             configure?.Invoke(p);
@@ -222,7 +222,7 @@ public sealed class BibleSearchTests : TestContext
         Submit(cut, "love");
         cut.WaitForAssertion(() => cut.Markup.Should().Contain("KJV text"));
 
-        cut.SetParametersAndRender(p => p.Add(c => c.VersionId, 111));
+        cut.Render(p => p.Add(c => c.VersionId, 111));
 
         cut.WaitForAssertion(() => cut.Markup.Should().Contain("NIV text").And.NotContain("KJV text"));
     }

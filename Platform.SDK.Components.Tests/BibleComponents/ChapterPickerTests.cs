@@ -9,14 +9,14 @@ using Xunit;
 
 namespace Platform.SDK.Components.Tests.BibleComponents;
 
-public sealed class ChapterPickerTests : TestContext
+public sealed class ChapterPickerTests : BunitContext
 {
     private readonly Mock<IBibleReaderStateService> _state = new();
 
     private IRenderedComponent<ChapterPicker> RenderPicker()
     {
         Services.AddSingleton(_state.Object);
-        return RenderComponent<ChapterPicker>();
+        return Render<ChapterPicker>();
     }
 
     [Fact]

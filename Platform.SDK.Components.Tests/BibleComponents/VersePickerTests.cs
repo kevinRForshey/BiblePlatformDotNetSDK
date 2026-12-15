@@ -9,7 +9,7 @@ using Xunit;
 
 namespace Platform.SDK.Components.Tests.BibleComponents;
 
-public sealed class VersePickerTests : TestContext
+public sealed class VersePickerTests : BunitContext
 {
     private const int FallbackMaxVerse = 176;
 
@@ -39,7 +39,7 @@ public sealed class VersePickerTests : TestContext
     {
         Services.AddSingleton(_chapterService.Object);
         Services.AddSingleton(_state.Object);
-        return RenderComponent<VersePicker>();
+        return Render<VersePicker>();
     }
 
     [Fact]

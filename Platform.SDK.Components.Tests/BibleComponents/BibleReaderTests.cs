@@ -12,7 +12,7 @@ using BiblePlatform.UsfmReferences;
 
 namespace Platform.SDK.Components.Tests.BibleComponents;
 
-public sealed class BibleReaderTests : TestContext
+public sealed class BibleReaderTests : BunitContext
 {
     private static BibleVersionSummary MakeVersion(int id = 3034) => new()
     {
@@ -64,7 +64,7 @@ public sealed class BibleReaderTests : TestContext
         Services.AddSingleton(_authSessionService.Object);
         Services.AddSingleton(_highlightService.Object);
 
-        return configure is null ? RenderComponent<BibleReader>() : RenderComponent<BibleReader>(configure);
+        return configure is null ? Render<BibleReader>() : Render<BibleReader>(configure);
     }
 
     [Fact]
