@@ -7,6 +7,13 @@ git tags (see `README.md` — "Versioning & Releases").
 ## [Unreleased]
 
 ### Added
+- `ISearchClient.SearchVideosAsync` (`GET /v1/search-videos`) — the one search endpoint that had no
+  coverage — returning `VideoSearchResult` with full `Video` metadata, spelling suggestions, and
+  paging. Filters by organization and honors `Accept-Language`. A no-match / no-license result is an
+  empty page rather than an exception, since the endpoint is license-filtered and paged.
+- `UnifiedSearchResult.Videos` — `search-unified` also returns a `videos` bucket (ids only, resolved
+  via `IVideoClient.GetVideoAsync`), which was previously dropped on deserialization. `videos` is
+  now a documented `fields[]` value.
 - `IVideoClient` — the Videos category (`GET /v1/videos`, `GET /v1/videos/{video_id}`), the first
   of the platform-parity gaps identified against the published API reference (search-videos,
   organization playlists, audio Bibles, and notes are still outstanding). Filters by organization,
@@ -109,6 +116,9 @@ git tags (see `README.md` — "Versioning & Releases").
   the "Enforce coverage floor" step in `.github/workflows/ci.yml`.
 
 ### Fixed
+- `ISearchClient` now rejects a `query` longer than 100 characters up front, matching the platform's
+  documented 1-100 limit on every search endpoint except `search-queries` (which has no limit and
+  is unchanged). Previously this round-tripped to a server-side 4xx.
 - `ApiRequestHelper.GetJsonAsync` threw `JsonException` ("The input does not contain any JSON
   tokens") on a `204 No Content` response, because it tried to deserialize the empty body. The
   platform documents 204 for "no matches / paged past the end" on several list endpoints

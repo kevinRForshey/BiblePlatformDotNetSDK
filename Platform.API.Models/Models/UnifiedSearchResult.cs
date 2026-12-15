@@ -19,6 +19,14 @@ public sealed record UnifiedSearchResult
     [JsonPropertyName("images")]
     public IReadOnlyList<SearchImage> Images { get; init; } = [];
 
+    /// <summary>
+    /// Gets the matched video ids. Resolve each via the video client for metadata and playback
+    /// sources. Empty when <c>videos</c> wasn't requested in <c>fields[]</c> or the app has no
+    /// video licenses.
+    /// </summary>
+    [JsonPropertyName("videos")]
+    public IReadOnlyList<SearchVideo> Videos { get; init; } = [];
+
     /// <summary>Gets the detected or supplied search intent, when known.</summary>
     [JsonPropertyName("user_intent")]
     public string? UserIntent { get; init; }

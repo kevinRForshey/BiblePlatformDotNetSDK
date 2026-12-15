@@ -28,7 +28,7 @@ public interface ISearchClient
     /// <param name="bibleId">The Bible version id to search within.</param>
     /// <param name="languageRanges">An ordered, non-empty list of BCP 47 language ranges (e.g. <c>en</c>, <c>*</c>).</param>
     /// <param name="userIntent">An optional hint for how to interpret the query (<c>unknown</c>, <c>topical</c>, <c>text</c>, or <c>reference</c>).</param>
-    /// <param name="fields">An optional subset of result types to include (<c>verses</c>, <c>topics</c>, <c>images</c>).</param>
+    /// <param name="fields">An optional subset of result types to include (<c>verses</c>, <c>topics</c>, <c>images</c>, <c>videos</c>).</param>
     /// <param name="cancellationToken">A token to cancel the request.</param>
     /// <returns>The combined search result.</returns>
     Task<UnifiedSearchResult> SearchUnifiedAsync(
@@ -83,5 +83,33 @@ public interface ISearchClient
         int bibleId,
         string? pageToken = null,
         int? pageSize = null,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Searches licensed videos. Unlike <see cref="SearchUnifiedAsync"/>, each result carries the
+    /// full <see cref="Video"/> metadata and playback sources.
+    /// </summary>
+    /// <param name="query">The search text (1-100 characters).</param>
+    /// <param name="organizationIds">Optional organization ids (UUIDs) to restrict results to; values are OR'd.</param>
+    /// <param name="pageToken">An opaque token from a previous response's <c>next_page_token</c>, or <see langword="null"/> for the first page.</param>
+    /// <param name="pageSize">The maximum number of results to return (1-99), or <see langword="null"/> to use the API default.</param>
+    /// <param name="acceptLanguage">
+    /// An optional <c>Accept-Language</c> header value. The search language is the base language
+    /// of the most preferred tag (so <c>en-US</c> searches <c>en</c>); defaults to English.
+    /// </param>
+    /// <param name="cancellationToken">A token to cancel the request.</param>
+    /// <returns>
+    /// One page of results. A page can be short or empty while <see cref="VideoSearchResult.NextPageToken"/>
+    /// is still set, so keep paging until it's <see langword="null"/>. When paging, resend the same
+    /// <paramref name="query"/>, <paramref name="organizationIds"/>, and <paramref name="acceptLanguage"/>;
+    /// only <paramref name="pageSize"/> may change. An empty result (not an exception) is returned
+    /// when the app has no video licenses or nothing matches.
+    /// </returns>
+    Task<VideoSearchResult> SearchVideosAsync(
+        string query,
+        IReadOnlyList<string>? organizationIds = null,
+        string? pageToken = null,
+        int? pageSize = null,
+        string? acceptLanguage = null,
         CancellationToken cancellationToken = default);
 }

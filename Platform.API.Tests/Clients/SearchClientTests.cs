@@ -8,6 +8,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 using Platform.API.Clients;
 using Platform.API.Exceptions;
+using Platform.API.Models;
 using Platform.API.Tests.Fakes;
 
 using Xunit;
@@ -528,6 +529,330 @@ public sealed class SearchClientTests
         var client = BuildClient(status, "error body");
         var act = () => client.SearchImagesAsync("love", 111);
         await act.Should().ThrowAsync<BibleApiException>().Where(e => e.StatusCode == status);
+    }
+
+    // ── Unified search: videos bucket ────────────────────────────────────────
+
+    [Fact]
+    public async Task SearchUnifiedAsync_DeserializesVideoIds()
+    {
+        const string json = """
+            {
+              "verses": [], "topics": [], "images": [],
+              "videos": [ { "id": "vid-1" }, { "id": "vid-2" } ],
+              "user_intent": null, "did_you_mean": [], "search_instead_for": null
+            }
+            """;
+        var client = BuildClient(HttpStatusCode.OK, json);
+
+        var result = await client.SearchUnifiedAsync("love", 111, ["en"]);
+
+        result.Videos.Select(v => v.Id).Should().Equal("vid-1", "vid-2");
+    }
+
+    [Fact]
+    public async Task SearchUnifiedAsync_DefaultsVideosToEmpty_WhenFieldIsAbsent()
+    {
+        var client = BuildClient(HttpStatusCode.OK, """{"verses": [], "topics": [], "images": []}""");
+
+        var result = await client.SearchUnifiedAsync("love", 111, ["en"]);
+
+        result.Videos.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task SearchUnifiedAsync_PassesVideosField()
+    {
+        var handler = new FakeHttpMessageHandler(HttpStatusCode.OK, """{"verses": [], "topics": [], "images": [], "videos": []}""");
+        var client = BuildClientFromHandler(handler);
+
+        await client.SearchUnifiedAsync("love", 111, ["en"], fields: ["videos"]);
+
+        handler.LastRequest!.RequestUri!.Query.Should()
+            .Be("?query=love&bible_id=111&language_ranges[]=en&fields[]=videos");
+    }
+
+    // ── Query length (documented as 1-100 characters) ─────────────────────────
+
+    [Fact]
+    public async Task SearchVersesAsync_AcceptsQueryOfExactlyMaxLength()
+    {
+        var handler = new FakeHttpMessageHandler(HttpStatusCode.OK, """{"verses": []}""");
+        var client = BuildClientFromHandler(handler);
+
+        await client.SearchVersesAsync(new string('a', 100), 111);
+
+        handler.RequestCount.Should().Be(1);
+    }
+
+    [Fact]
+    public async Task SearchVersesAsync_ThrowsArgumentException_WhenQueryExceedsMaxLength()
+    {
+        var handler = new FakeHttpMessageHandler(HttpStatusCode.OK, """{"verses": []}""");
+        var client = BuildClientFromHandler(handler);
+
+        var act = () => client.SearchVersesAsync(new string('a', 101), 111);
+
+        await act.Should().ThrowAsync<ArgumentException>()
+            .WithParameterName("query")
+            .WithMessage("*100 characters*");
+        handler.RequestCount.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task SearchUnifiedAsync_ThrowsArgumentException_WhenQueryExceedsMaxLength()
+    {
+        var client = BuildClient(HttpStatusCode.OK, """{"verses": [], "topics": [], "images": []}""");
+        var act = () => client.SearchUnifiedAsync(new string('a', 101), 111, ["en"]);
+        await act.Should().ThrowAsync<ArgumentException>().WithParameterName("query");
+    }
+
+    [Fact]
+    public async Task SearchTopicsAsync_ThrowsArgumentException_WhenQueryExceedsMaxLength()
+    {
+        var client = BuildClient(HttpStatusCode.OK, """{"topics": []}""");
+        var act = () => client.SearchTopicsAsync(new string('a', 101), ["en"]);
+        await act.Should().ThrowAsync<ArgumentException>().WithParameterName("query");
+    }
+
+    [Fact]
+    public async Task SearchImagesAsync_ThrowsArgumentException_WhenQueryExceedsMaxLength()
+    {
+        var client = BuildClient(HttpStatusCode.OK, """{"images": []}""");
+        var act = () => client.SearchImagesAsync(new string('a', 101), 111);
+        await act.Should().ThrowAsync<ArgumentException>().WithParameterName("query");
+    }
+
+    [Fact]
+    public async Task GetSearchQueriesAsync_DoesNotLimitQueryLength()
+    {
+        // search-queries is the one search endpoint the API documents with no length limit.
+        var handler = new FakeHttpMessageHandler(HttpStatusCode.OK, """{"data": []}""");
+        var client = BuildClientFromHandler(handler);
+
+        await client.GetSearchQueriesAsync(["en"], query: new string('a', 101));
+
+        handler.RequestCount.Should().Be(1);
+    }
+
+    // ── SearchVideosAsync ────────────────────────────────────────────────────
+
+    private const string VideoSearchJson = """
+        {
+          "videos": [
+            {
+              "id": "signed.token.1",
+              "organization_id": "550e8400-e29b-41d4-a716-446655440000",
+              "title": "David and Goliath",
+              "description": "A retelling of 1 Samuel 17.",
+              "passage_ids": ["1SA.17.45"],
+              "language_tag": "en",
+              "runtime": 105,
+              "orientation": "portrait",
+              "thumbnail": { "url": "https://cdn.example.com/t.jpg", "width": 1080, "height": 1920 },
+              "playback_sources": [{ "url": "https://cdn.example.com/v.m3u8", "format": "hls" }],
+              "playback_preview_sources": [{ "url": "https://cdn.example.com/p.m3u8", "format": "hls" }],
+              "share_url": "https://example.com/v/1"
+            }
+          ],
+          "user_intent": "topical",
+          "did_you_mean": ["goliath"],
+          "search_instead_for": "goliath",
+          "next_page_token": "tok-2"
+        }
+        """;
+
+    [Fact]
+    public async Task SearchVideosAsync_ReturnsVideos_WhenApiSucceeds()
+    {
+        var client = BuildClient(HttpStatusCode.OK, VideoSearchJson);
+
+        var result = await client.SearchVideosAsync("goliah");
+
+        var video = result.Videos.Should().ContainSingle().Subject;
+        video.Id.Should().Be("signed.token.1");
+        video.Title.Should().Be("David and Goliath");
+        video.PassageIds.Should().Equal("1SA.17.45");
+        video.Runtime.Should().Be(105);
+        video.Orientation.Should().Be(VideoOrientation.Portrait);
+        video.PlaybackSources.Should().ContainSingle().Which.Format.Should().Be("hls");
+        result.UserIntent.Should().Be("topical");
+        result.DidYouMean.Should().Equal("goliath");
+        result.SearchInsteadFor.Should().Be("goliath");
+        result.NextPageToken.Should().Be("tok-2");
+    }
+
+    [Fact]
+    public async Task SearchVideosAsync_RequestsMinimalQueryString()
+    {
+        var handler = new FakeHttpMessageHandler(HttpStatusCode.OK, """{"videos": [], "did_you_mean": []}""");
+        var client = BuildClientFromHandler(handler);
+
+        await client.SearchVideosAsync("love");
+
+        handler.LastRequest!.Method.Should().Be(HttpMethod.Get);
+        handler.LastRequest.RequestUri!.PathAndQuery.Should().Be("/v1/search-videos?query=love");
+    }
+
+    [Fact]
+    public async Task SearchVideosAsync_BuildsExpectedQueryString_WithEveryParameter()
+    {
+        var handler = new FakeHttpMessageHandler(HttpStatusCode.OK, """{"videos": [], "did_you_mean": []}""");
+        var client = BuildClientFromHandler(handler);
+
+        await client.SearchVideosAsync(
+            "fear not",
+            organizationIds: ["org-a", "org-b"],
+            pageToken: "a/b+c",
+            pageSize: 10);
+
+        handler.LastRequest!.RequestUri!.PathAndQuery.Should().Be(
+            "/v1/search-videos?query=fear%20not"
+            + "&organization_ids[]=org-a&organization_ids[]=org-b"
+            + "&page_token=a%2Fb%2Bc"
+            + "&page_size=10");
+    }
+
+    [Fact]
+    public async Task SearchVideosAsync_TreatsEmptyOrganizationIdsAsOmitted()
+    {
+        var handler = new FakeHttpMessageHandler(HttpStatusCode.OK, """{"videos": [], "did_you_mean": []}""");
+        var client = BuildClientFromHandler(handler);
+
+        await client.SearchVideosAsync("love", organizationIds: []);
+
+        handler.LastRequest!.RequestUri!.PathAndQuery.Should().Be("/v1/search-videos?query=love");
+    }
+
+    [Fact]
+    public async Task SearchVideosAsync_AppliesAcceptLanguageHeader_WhenProvided()
+    {
+        var handler = new FakeHttpMessageHandler(HttpStatusCode.OK, """{"videos": [], "did_you_mean": []}""");
+        var client = BuildClientFromHandler(handler);
+
+        await client.SearchVideosAsync("amor", acceptLanguage: "es-MX");
+
+        handler.LastRequest!.Headers.AcceptLanguage.ToString().Should().Be("es-MX");
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData(" ")]
+    public async Task SearchVideosAsync_OmitsAcceptLanguageHeader_WhenNotProvided(string? acceptLanguage)
+    {
+        var handler = new FakeHttpMessageHandler(HttpStatusCode.OK, """{"videos": [], "did_you_mean": []}""");
+        var client = BuildClientFromHandler(handler);
+
+        await client.SearchVideosAsync("love", acceptLanguage: acceptLanguage);
+
+        handler.LastRequest!.Headers.AcceptLanguage.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task SearchVideosAsync_ReturnsEmptyResult_WhenApiReturnsNoContent()
+    {
+        var handler = new CapturingHandler(HttpStatusCode.NoContent);
+        var client = new SearchClient(
+            new HttpClient(handler) { BaseAddress = new System.Uri("https://api.youversion.com") },
+            NullLogger<SearchClient>.Instance);
+
+        var result = await client.SearchVideosAsync("love", pageToken: "tok");
+
+        result.Videos.Should().BeEmpty();
+        result.DidYouMean.Should().BeEmpty();
+        result.NextPageToken.Should().BeNull();
+    }
+
+    [Fact]
+    public async Task SearchVideosAsync_ReturnsEmptyResult_WhenBodyIsJsonNull()
+    {
+        var client = BuildClient(HttpStatusCode.OK, "null");
+
+        var result = await client.SearchVideosAsync("love");
+
+        result.Videos.Should().BeEmpty();
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData(" ")]
+    public async Task SearchVideosAsync_ThrowsArgumentException_WhenQueryIsMissing(string? query)
+    {
+        var handler = new FakeHttpMessageHandler(HttpStatusCode.OK, "{}");
+        var client = BuildClientFromHandler(handler);
+
+        var act = () => client.SearchVideosAsync(query!);
+
+        await act.Should().ThrowAsync<ArgumentException>()
+            .WithParameterName("query")
+            .WithMessage("*Query is required*");
+        handler.RequestCount.Should().Be(0);
+    }
+
+    [Fact]
+    public async Task SearchVideosAsync_ThrowsArgumentException_WhenQueryExceedsMaxLength()
+    {
+        var client = BuildClient(HttpStatusCode.OK, "{}");
+        var act = () => client.SearchVideosAsync(new string('a', 101));
+        await act.Should().ThrowAsync<ArgumentException>().WithParameterName("query");
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData(" ")]
+    public async Task SearchVideosAsync_ThrowsArgumentException_WhenPageTokenIsEmptyOrWhitespace(string pageToken)
+    {
+        var handler = new FakeHttpMessageHandler(HttpStatusCode.OK, "{}");
+        var client = BuildClientFromHandler(handler);
+
+        var act = () => client.SearchVideosAsync("love", pageToken: pageToken);
+
+        await act.Should().ThrowAsync<ArgumentException>()
+            .WithParameterName("pageToken")
+            .WithMessage("*empty or whitespace*");
+        handler.RequestCount.Should().Be(0);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-1)]
+    public async Task SearchVideosAsync_ThrowsArgumentOutOfRangeException_WhenPageSizeIsNotPositive(int pageSize)
+    {
+        var handler = new FakeHttpMessageHandler(HttpStatusCode.OK, "{}");
+        var client = BuildClientFromHandler(handler);
+
+        var act = () => client.SearchVideosAsync("love", pageSize: pageSize);
+
+        await act.Should().ThrowAsync<ArgumentOutOfRangeException>()
+            .WithParameterName("pageSize")
+            .WithMessage("*greater than zero*");
+        handler.RequestCount.Should().Be(0);
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.BadRequest)]
+    [InlineData(HttpStatusCode.FailedDependency)]
+    [InlineData(HttpStatusCode.InternalServerError)]
+    public async Task SearchVideosAsync_ThrowsBibleApiException_WhenApiReturnsError(HttpStatusCode status)
+    {
+        var client = BuildClient(status, "error body");
+        var act = () => client.SearchVideosAsync("love");
+        await act.Should().ThrowAsync<BibleApiException>().Where(e => e.StatusCode == status);
+    }
+
+    [Fact]
+    public async Task SearchVideosAsync_LogsDebugMessages()
+    {
+        var (client, logger) = BuildClientWithLogger(HttpStatusCode.OK, VideoSearchJson);
+
+        await client.SearchVideosAsync("goliah");
+
+        logger.Entries.Should().Contain(e =>
+            e.Level == LogLevel.Debug && e.Message == "Searching videos for query 'goliah'.");
+        logger.Entries.Should().Contain(e =>
+            e.Level == LogLevel.Debug && e.Message == "Fetched 1 video search result(s) from API.");
     }
 
     private static SearchClient BuildClient(HttpStatusCode status, string json)

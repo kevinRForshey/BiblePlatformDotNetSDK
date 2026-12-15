@@ -21,7 +21,7 @@ for parsing scripture references such as `Reference` and `VerseRange`.
 - `IImageClient` for verse-art image discovery and metadata.
 - `IVerseOfTheDayClient` for the platform's verse-of-the-day calendar.
 - `IPermissionClient` for the permissions a signed-in user has granted to an app (requires OAuth).
-- `ISearchClient` for query suggestions and unified/topic/verse/image search.
+- `ISearchClient` for query suggestions and unified/topic/verse/image/video search.
 - `IVideoClient` for licensed video listings (filter by organization, playlist, language, runtime) and video metadata/playback sources.
 - `IBibleOAuthClient` for authorization-code + PKCE OAuth flow.
 - `ITokenProvider` (default: `InMemoryTokenProvider`) for token persistence.
