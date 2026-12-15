@@ -112,9 +112,19 @@ and `Platform.SDK.Components/README.md` for the component walkthrough.
 
 Version numbers are derived automatically from git tags via [MinVer](https://github.com/adamralph/minver)
 (`Directory.Build.props`) — there is no hand-edited version number to keep in sync across five
-projects. Tag the commit `vX.Y.Z` (e.g. `v1.0.0`) locally if you want a clean version number in
-build output; the tag does not need to be pushed, and no GitHub Release is created. Untagged
-commits build as `0.0.0-alpha.0.N` prereleases automatically, which is fine for local use.
+projects. Untagged commits build as `X.Y.(Z+1)-alpha.0.N` prereleases automatically.
+
+To cut a release, move the `[Unreleased]` entries in `CHANGELOG.md` under a new version heading,
+merge that to `Main`, then tag the merge commit and push the tag:
+
+```bash
+git tag v0.3.0 && git push origin v0.3.0
+```
+
+Pushed tags are also the API-compatibility baseline. CI packs the libraries as they were at the
+most recent `v*` tag (`eng/pack-baseline.sh`) and runs NuGet package validation against them, so
+`dotnet pack` fails on a breaking public API change since the last release. A deliberate break
+belongs in a new major version, with an ApiCompat suppression file for the flagged changes.
 
 `BiblePlatform.UsfmReferences` carries its own explicit `<Version>` (not MinVer-derived) since it
 tracks the upstream Python library's release cadence independently of the `Platform.*` projects.
@@ -138,9 +148,10 @@ dotnet add reference ../BiblePlatformDotNetSDK/Platform.API/Platform.API.csproj
 ```
 
 CI (`.github/workflows/ci.yml`) additionally packs each library to a local NuGet feed
-(`./packages`, registered as the `BibleLocal` source in `nuget.config`) as part of its own build
-verification. That packing step is a CI-only build check, not a supported way to consume this SDK
-— reference the projects directly as shown above.
+(`./packages`, registered as the `BibleLocal` source in `nuget.config`) to validate the public API
+against the last release (see [Versioning & Releases](#versioning--releases)). That packing step is
+a CI-only build check, not a supported way to consume this SDK; reference the projects directly
+as shown above.
 
 ## License
 

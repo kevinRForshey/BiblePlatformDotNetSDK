@@ -6,6 +6,8 @@ git tags (see `README.md` — "Versioning & Releases").
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-15
+
 ### Added
 - `ISearchService` / `SearchService` (Platform.SDK.Services): `SearchVersesAsync` returns a
   `VerseSearchPage` of `VerseSearchHit`s, each with a typed `Reference` and its plain-text
@@ -157,7 +159,25 @@ git tags (see `README.md` — "Versioning & Releases").
   drops below 65%, instead of only publishing a coverage summary with no enforced threshold. See
   the "Enforce coverage floor" step in `.github/workflows/ci.yml`.
 
+- CI now runs on pushes and pull requests to `Main`. The trigger said `main`, and branch filters are
+  case-sensitive, so changes to the default branch were never built or tested by CI.
+- CI fails when the NuGet vulnerability scan finds anything (the scan command always exits 0), and
+  runs `Platform.API.Analyzers.Tests`, which enforce the layer boundaries.
+- CI checks out the full git history, so MinVer versions CI builds from tags instead of `0.0.0-alpha`.
+- NuGet package validation is back on in CI, with the last release tag as its baseline (see
+  `README.md`, "Versioning & Releases").
+- Patched vulnerable transitive dependencies (`System.Security.Cryptography.Pkcs`,
+  `Microsoft.Extensions.Validation`, `AngleSharp`). `Microsoft.Extensions.*` packages are now
+  10.0.16, and the component tests moved to bunit 2.
+- `BibleSearch` logs a warning when loading suggestions fails, instead of swallowing it silently.
+  The UI still just shows no suggestions.
+
 ### Fixed
+- `OAuthBearerTokenHandler` could stop refreshing expired tokens for good. When a refresh completed
+  before the handler stored it (a fast or synchronous refresh), the completed task stayed cached,
+  and every later expired-token request reused its stale result instead of refreshing. Requests
+  then failed authentication once that token expired too. The handler now shares a refresh only
+  while it is still running.
 - `IOrganizationClient.GetOrganizationAsync` now URL-escapes `organizationId`; an id containing `/` or `?`
   previously produced a request to the wrong path.
 - `ISearchClient` now rejects a `query` longer than 100 characters up front, matching the platform's

@@ -26,15 +26,9 @@
   </PropertyGroup>
 
   <!--
-    NuGet Package Validation: `dotnet pack` compares the new package's public API and shape
-    against the last published baseline and fails the build on an accidental breaking change
-    (removed/changed public member, dropped TFM, etc). Only takes effect for projects that are
-    actually packed (the five library projects), so this is harmless on test/app projects.
-
-    Temporarily disabled: the PackageId naming convention changed twice (Unofficial-YouVersion.X ->
-    YouVersion.X.Unofficial -> BiblePlatform.X), so no baseline package exists under the current
-    IDs yet and restore fails trying to fetch one. Re-enable once the first release under the
-    current IDs is published, setting PackageValidationBaselineVersion to that release's version.
+    NuGet Package Validation is off by default and switched on per package in
+    Directory.Build.targets, only when CI supplies a baseline built from the previous release tag
+    (PackageValidationBaselineDir). Local `dotnet pack` is unaffected.
   -->
   <PropertyGroup>
     <EnablePackageValidation>false</EnablePackageValidation>
