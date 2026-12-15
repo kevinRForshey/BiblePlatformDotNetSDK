@@ -17,7 +17,7 @@ for parsing scripture references such as `Reference` and `VerseRange`.
 - `ILanguageClient` for language discovery and metadata.
 - `IFontClient` for font listing, metadata, and stylesheets.
 - `ILicenseClient` for Bible content licenses.
-- `IOrganizationClient` for publisher/organization metadata and their Bible versions.
+- `IOrganizationClient` for publisher/organization metadata, their Bible versions, and their video playlists.
 - `IImageClient` for verse-art image discovery and metadata.
 - `IVerseOfTheDayClient` for the platform's verse-of-the-day calendar.
 - `IPermissionClient` for the permissions a signed-in user has granted to an app (requires OAuth).

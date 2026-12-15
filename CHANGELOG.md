@@ -7,6 +7,10 @@ git tags (see `README.md` — "Versioning & Releases").
 ## [Unreleased]
 
 ### Added
+- `IOrganizationClient.GetOrganizationPlaylistsAsync` / `GetOrganizationPlaylistAsync`
+  (`GET /v1/organizations/{id}/playlists[/{playlist_id}]`) returning the new `Playlist` model, with
+  `fields[]` selection, paging, and `Accept-Language`. Playlist video ids resolve via `IVideoClient`.
+  A 204 from the list endpoint (nothing licensed / no language match) is an empty page.
 - `ISearchClient.SearchVideosAsync` (`GET /v1/search-videos`) — the one search endpoint that had no
   coverage — returning `VideoSearchResult` with full `Video` metadata, spelling suggestions, and
   paging. Filters by organization and honors `Accept-Language`. A no-match / no-license result is an
@@ -116,6 +120,8 @@ git tags (see `README.md` — "Versioning & Releases").
   the "Enforce coverage floor" step in `.github/workflows/ci.yml`.
 
 ### Fixed
+- `IOrganizationClient.GetOrganizationAsync` now URL-escapes `organizationId`; an id containing `/` or `?`
+  previously produced a request to the wrong path.
 - `ISearchClient` now rejects a `query` longer than 100 characters up front, matching the platform's
   documented 1-100 limit on every search endpoint except `search-queries` (which has no limit and
   is unchanged). Previously this round-tripped to a server-side 4xx.
