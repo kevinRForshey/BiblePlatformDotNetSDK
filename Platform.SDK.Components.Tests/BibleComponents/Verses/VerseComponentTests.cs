@@ -11,7 +11,7 @@ using BiblePlatform.UsfmReferences;
 
 namespace Platform.SDK.Components.Tests.BibleComponents.Verses;
 
-public sealed class VerseComponentTests : TestContext
+public sealed class VerseComponentTests : BunitContext
 {
     private const string MultiVerseContent =
         "<div><div class=\"p\">" +
@@ -70,7 +70,7 @@ public sealed class VerseComponentTests : TestContext
     {
         RegisterServices();
 
-        return RenderComponent<VerseComponent>(p =>
+        return Render<VerseComponent>(p =>
         {
             p.Add(x => x.Passage, MakeMultiVersePassage());
             p.Add(x => x.VersionId, versionId);
@@ -86,7 +86,7 @@ public sealed class VerseComponentTests : TestContext
     public void GoldenPath_RendersReferenceAndContent()
     {
         RegisterServices();
-        var cut = RenderComponent<VerseComponent>(p => p.Add(x => x.Passage, MakePassage()));
+        var cut = Render<VerseComponent>(p => p.Add(x => x.Passage, MakePassage()));
 
         cut.Markup.Should().Contain("John 3:16");
         cut.Markup.Should().Contain("For God so loved the world");
@@ -311,7 +311,7 @@ public sealed class VerseComponentTests : TestContext
     public void WithCopyright_RendersCopyrightFooter()
     {
         RegisterServices();
-        var cut = RenderComponent<VerseComponent>(p => p
+        var cut = Render<VerseComponent>(p => p
             .Add(x => x.Passage, MakePassage())
             .Add(x => x.Copyright, "© 2011 Some Publisher"));
 
@@ -326,7 +326,7 @@ public sealed class VerseComponentTests : TestContext
     public void WithoutCopyright_OmitsCopyrightFooter(string? copyright)
     {
         RegisterServices();
-        var cut = RenderComponent<VerseComponent>(p => p
+        var cut = Render<VerseComponent>(p => p
             .Add(x => x.Passage, MakePassage())
             .Add(x => x.Copyright, copyright));
 
@@ -339,7 +339,7 @@ public sealed class VerseComponentTests : TestContext
         RegisterServices();
         var passage = MakePassage() with { Content = "<p>Hello <strong>world</strong></p>" };
 
-        var cut = RenderComponent<VerseComponent>(p => p.Add(x => x.Passage, passage));
+        var cut = Render<VerseComponent>(p => p.Add(x => x.Passage, passage));
 
         cut.Find("strong").TextContent.Should().Be("world");
     }

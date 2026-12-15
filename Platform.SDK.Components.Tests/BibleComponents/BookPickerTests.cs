@@ -9,7 +9,7 @@ using Xunit;
 
 namespace Platform.SDK.Components.Tests.BibleComponents;
 
-public sealed class BookPickerTests : TestContext
+public sealed class BookPickerTests : BunitContext
 {
     private static BibleVersionSummary MakeVersion(int id = 1) => new()
     {
@@ -30,7 +30,7 @@ public sealed class BookPickerTests : TestContext
     {
         Services.AddSingleton(_bookService.Object);
         Services.AddSingleton(_state.Object);
-        return RenderComponent<BookPicker>();
+        return Render<BookPicker>();
     }
 
     [Fact]

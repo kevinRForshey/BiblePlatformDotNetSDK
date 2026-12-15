@@ -9,7 +9,7 @@ using Xunit;
 
 namespace Platform.SDK.Components.Tests.BibleComponents;
 
-public sealed class VersionPickerTests : TestContext
+public sealed class VersionPickerTests : BunitContext
 {
     private static BibleVersionSummary MakeVersion(int id, string abbreviation) => new()
     {
@@ -30,8 +30,8 @@ public sealed class VersionPickerTests : TestContext
         Services.AddSingleton(_state.Object);
 
         return languageRange is null
-            ? RenderComponent<VersionPicker>()
-            : RenderComponent<VersionPicker>(p => p.Add(x => x.LanguageRange, languageRange));
+            ? Render<VersionPicker>()
+            : Render<VersionPicker>(p => p.Add(x => x.LanguageRange, languageRange));
     }
 
     [Fact]
@@ -68,7 +68,7 @@ public sealed class VersionPickerTests : TestContext
             .ReturnsAsync([MakeVersion(1, "NIV")]);
 
         var cut = RenderPicker();
-        cut.SetParametersAndRender(p => p.Add(x => x.LanguageRange, "en"));
+        cut.Render(p => p.Add(x => x.LanguageRange, "en"));
 
         _versionService.Verify(s => s.GetVersionsAsync("en", It.IsAny<CancellationToken>()), Times.Once);
     }
@@ -84,7 +84,7 @@ public sealed class VersionPickerTests : TestContext
             .ReturnsAsync([MakeVersion(2, "RVR")]);
 
         var cut = RenderPicker();
-        cut.SetParametersAndRender(p => p.Add(x => x.LanguageRange, "es"));
+        cut.Render(p => p.Add(x => x.LanguageRange, "es"));
 
         _versionService.Verify(s => s.GetVersionsAsync("en", It.IsAny<CancellationToken>()), Times.Once);
         _versionService.Verify(s => s.GetVersionsAsync("es", It.IsAny<CancellationToken>()), Times.Once);
