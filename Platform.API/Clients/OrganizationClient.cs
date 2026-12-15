@@ -41,6 +41,31 @@ internal sealed class OrganizationClient(HttpClient httpClient, ILogger<Organiza
     }
 
     /// <inheritdoc />
+    public async Task<PagedResult<Organization>> GetOrganizationsAsync(
+        OrganizationsQuery query,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        ListQuery.ValidatePaging(query.PageToken, query.PageSize, query.ReturnAll, query.Fields);
+
+        var url = new ListQuery("/v1/organizations")
+            .AddEach("bible_ids[]", query.BibleIds?.Select(id => id.ToString(CultureInfo.InvariantCulture)))
+            .AddPaging(query.Fields, query.PageToken, query.PageSize, query.ReturnAll)
+            .ToString();
+
+        logger.LogDebug("Fetching organizations (pageToken={PageToken}).", query.PageToken);
+
+        var result = await ApiRequestHelper.GetJsonAsync<PagedResult<Organization>>(
+                httpClient, url, logger, cancellationToken,
+                request => ApplyAcceptLanguage(request, query.AcceptLanguage))
+            .ConfigureAwait(false);
+
+        var list = result ?? new PagedResult<Organization>();
+        logger.LogDebug("Fetched {Count} organization(s) from API.", list.Data.Count);
+        return list;
+    }
+
+    /// <inheritdoc />
     public async Task<Organization> GetOrganizationAsync(
         string organizationId,
         string? acceptLanguage = null,
@@ -93,46 +118,22 @@ internal sealed class OrganizationClient(HttpClient httpClient, ILogger<Organiza
     /// <inheritdoc />
     public async Task<PagedResult<Playlist>> GetOrganizationPlaylistsAsync(
         string organizationId,
-        IReadOnlyList<string>? fields = null,
-        string? pageToken = null,
-        int? pageSize = null,
-        string? acceptLanguage = null,
+        OrganizationPlaylistsQuery? query = null,
         CancellationToken cancellationToken = default)
     {
         RequireOrganizationId(organizationId);
+        query ??= new OrganizationPlaylistsQuery();
+        ListQuery.ValidatePaging(query.PageToken, query.PageSize, query.ReturnAll, query.Fields);
 
-        if (pageToken is not null && string.IsNullOrWhiteSpace(pageToken))
-            throw new ArgumentException("Page token cannot be empty or whitespace.", nameof(pageToken));
+        var url = new ListQuery($"/v1/organizations/{Uri.EscapeDataString(organizationId)}/playlists")
+            .AddPaging(query.Fields, query.PageToken, query.PageSize, query.ReturnAll)
+            .ToString();
 
-        if (pageSize is <= 0)
-            throw new ArgumentOutOfRangeException(nameof(pageSize), pageSize, "Page size must be greater than zero.");
-
-        var sb = new StringBuilder($"/v1/organizations/{Uri.EscapeDataString(organizationId)}/playlists");
-        var hasQuery = false;
-
-        void Append(string key, string value)
-        {
-            sb.Append(hasQuery ? '&' : '?').Append(key).Append('=').Append(Uri.EscapeDataString(value));
-            hasQuery = true;
-        }
-
-        if (fields is not null)
-        {
-            foreach (var field in fields)
-                Append("fields[]", field);
-        }
-
-        if (pageToken is not null)
-            Append("page_token", pageToken);
-
-        if (pageSize.HasValue)
-            Append("page_size", pageSize.Value.ToString(CultureInfo.InvariantCulture));
-
-        logger.LogDebug("Fetching playlists for organization {OrganizationId} (pageToken={PageToken}).", organizationId, pageToken);
+        logger.LogDebug("Fetching playlists for organization {OrganizationId} (pageToken={PageToken}).", organizationId, query.PageToken);
 
         var result = await ApiRequestHelper.GetJsonAsync<PagedResult<Playlist>>(
-                httpClient, sb.ToString(), logger, cancellationToken,
-                request => ApplyAcceptLanguage(request, acceptLanguage))
+                httpClient, url, logger, cancellationToken,
+                request => ApplyAcceptLanguage(request, query.AcceptLanguage))
             .ConfigureAwait(false);
 
         // 204 (nothing licensed / nothing in the requested languages / past the end) is a normal outcome.

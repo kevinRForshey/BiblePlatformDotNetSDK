@@ -24,6 +24,20 @@ public interface IOrganizationClient
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Lists organizations using the full set of <c>/v1/organizations</c> options, including
+    /// <c>fields[]</c> and <c>page_size=*</c>.
+    /// </summary>
+    /// <param name="query">The filters and paging to apply.</param>
+    /// <param name="cancellationToken">A token to cancel the request.</param>
+    /// <returns>
+    /// A page of organizations (empty if the API returns 204). When <see cref="OrganizationsQuery.Fields"/>
+    /// is set, unrequested fields hold their default values.
+    /// </returns>
+    Task<PagedResult<Organization>> GetOrganizationsAsync(
+        OrganizationsQuery query,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Gets a single organization by its id.
     /// </summary>
     /// <param name="organizationId">The organization's unique id.</param>
@@ -53,13 +67,7 @@ public interface IOrganizationClient
     /// Lists an organization's video playlists.
     /// </summary>
     /// <param name="organizationId">The organization's unique id (UUID).</param>
-    /// <param name="fields">
-    /// An optional subset of playlist fields to return (<c>id</c>, <c>title</c>, <c>description</c>,
-    /// <c>type</c>, <c>total</c>, <c>videos</c>); unknown values are rejected by the API with a 400.
-    /// </param>
-    /// <param name="pageToken">An opaque token from a previous response's <c>next_page_token</c>, or <see langword="null"/> for the first page.</param>
-    /// <param name="pageSize">The maximum number of playlists to return (1-99), or <see langword="null"/> to use the API default.</param>
-    /// <param name="acceptLanguage">An optional <c>Accept-Language</c> header value used to filter playlists by language; defaults to English.</param>
+    /// <param name="query">Optional field selection, paging, and language; <see langword="null"/> for the defaults.</param>
     /// <param name="cancellationToken">A token to cancel the request.</param>
     /// <returns>
     /// A page of playlists. Playlists with no licensed videos are dropped, so a page can be short or
@@ -68,10 +76,7 @@ public interface IOrganizationClient
     /// </returns>
     Task<PagedResult<Playlist>> GetOrganizationPlaylistsAsync(
         string organizationId,
-        IReadOnlyList<string>? fields = null,
-        string? pageToken = null,
-        int? pageSize = null,
-        string? acceptLanguage = null,
+        OrganizationPlaylistsQuery? query = null,
         CancellationToken cancellationToken = default);
 
     /// <summary>

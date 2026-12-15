@@ -9,8 +9,17 @@ git tags (see `README.md` — "Versioning & Releases").
 ### Added
 - `IOrganizationClient.GetOrganizationPlaylistsAsync` / `GetOrganizationPlaylistAsync`
   (`GET /v1/organizations/{id}/playlists[/{playlist_id}]`) returning the new `Playlist` model, with
-  `fields[]` selection, paging, and `Accept-Language`. Playlist video ids resolve via `IVideoClient`.
-  A 204 from the list endpoint (nothing licensed / no language match) is an empty page.
+  `fields[]` selection, paging (including `page_size=*`), and `Accept-Language`, all via
+  `OrganizationPlaylistsQuery`. Playlist video ids resolve via `IVideoClient`. A 204 from the list
+  endpoint (nothing licensed / no language match) is an empty page.
+- `IBibleClient.GetVersionsAsync(BibleVersionsQuery)` overload exposing the `/v1/bibles` parameters
+  the string overload can't: multiple ordered `language_ranges[]`, `all_available`, `license_id`,
+  `fields[]`, and `page_size=*` (`ReturnAll`). Cached by `CachingBibleClient` under a key covering
+  every member. The existing `GetVersionsAsync(string, ...)` overload is unchanged.
+- `IOrganizationClient.GetOrganizationsAsync(OrganizationsQuery)` overload adding `fields[]` and
+  `page_size=*` to `/v1/organizations`. The existing positional overload is unchanged.
+- `ReturnAll` (`page_size=*`) is validated client-side against the API's rules — 1-3 fields, and no
+  `PageSize` or `PageToken` — so a misuse throws `ArgumentException` instead of round-tripping to a 400.
 - `ISearchClient.SearchVideosAsync` (`GET /v1/search-videos`) — the one search endpoint that had no
   coverage — returning `VideoSearchResult` with full `Video` metadata, spelling suggestions, and
   paging. Filters by organization and honors `Accept-Language`. A no-match / no-license result is an

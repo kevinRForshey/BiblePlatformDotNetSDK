@@ -323,6 +323,92 @@ public sealed class OrganizationClientTests
         handler.LastRequest!.RequestUri!.PathAndQuery.Should().Be("/v1/organizations/a%2Fb%3Fc");
     }
 
+    // ── GetOrganizationsAsync(OrganizationsQuery) ────────────────────────────
+
+    [Fact]
+    public async Task GetOrganizationsAsync_Query_RequestsBarePath_WhenQueryIsEmpty()
+    {
+        var handler = new FakeHttpMessageHandler(HttpStatusCode.OK, """{"data": []}""");
+        var client = BuildClientFromHandler(handler);
+
+        await client.GetOrganizationsAsync(new OrganizationsQuery());
+
+        handler.LastRequest!.RequestUri!.PathAndQuery.Should().Be("/v1/organizations");
+    }
+
+    [Fact]
+    public async Task GetOrganizationsAsync_Query_BuildsExpectedQueryString_WithEveryParameter()
+    {
+        var handler = new FakeHttpMessageHandler(HttpStatusCode.OK, """{"data": []}""");
+        var client = BuildClientFromHandler(handler);
+
+        await client.GetOrganizationsAsync(new OrganizationsQuery
+        {
+            BibleIds = [111, 206],
+            Fields = ["id", "name"],
+            PageToken = "a/b",
+            PageSize = 5,
+        });
+
+        handler.LastRequest!.RequestUri!.PathAndQuery.Should().Be(
+            "/v1/organizations?bible_ids[]=111&bible_ids[]=206&fields[]=id&fields[]=name&page_token=a%2Fb&page_size=5");
+    }
+
+    [Fact]
+    public async Task GetOrganizationsAsync_Query_SendsPageSizeStar_WhenReturnAll()
+    {
+        var handler = new FakeHttpMessageHandler(HttpStatusCode.OK, """{"data": [ { "id": "o1", "name": "N" } ]}""");
+        var client = BuildClientFromHandler(handler);
+
+        var result = await client.GetOrganizationsAsync(new OrganizationsQuery { Fields = ["id", "name"], ReturnAll = true });
+
+        handler.LastRequest!.RequestUri!.PathAndQuery.Should().Be("/v1/organizations?fields[]=id&fields[]=name&page_size=*");
+        result.Data.Should().ContainSingle().Which.Name.Should().Be("N");
+    }
+
+    [Fact]
+    public async Task GetOrganizationsAsync_Query_AppliesAcceptLanguageHeader()
+    {
+        var handler = new FakeHttpMessageHandler(HttpStatusCode.OK, """{"data": []}""");
+        var client = BuildClientFromHandler(handler);
+
+        await client.GetOrganizationsAsync(new OrganizationsQuery { AcceptLanguage = "de" });
+
+        handler.LastRequest!.Headers.AcceptLanguage.ToString().Should().Be("de");
+    }
+
+    [Fact]
+    public async Task GetOrganizationsAsync_Query_ReturnsEmptyPage_WhenApiReturnsNoContent()
+    {
+        var client = new OrganizationClient(
+            new HttpClient(new CapturingHandler(HttpStatusCode.NoContent)) { BaseAddress = new System.Uri("https://api.youversion.com") },
+            NullLogger<OrganizationClient>.Instance);
+
+        var result = await client.GetOrganizationsAsync(new OrganizationsQuery());
+
+        result.Data.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task GetOrganizationsAsync_Query_ThrowsArgumentNullException_WhenQueryIsNull()
+    {
+        var client = BuildClient(HttpStatusCode.OK, """{"data": []}""");
+        var act = () => client.GetOrganizationsAsync((OrganizationsQuery)null!);
+        await act.Should().ThrowAsync<ArgumentNullException>().WithParameterName("query");
+    }
+
+    [Fact]
+    public async Task GetOrganizationsAsync_Query_ValidatesReturnAll_BeforeSending()
+    {
+        var handler = new FakeHttpMessageHandler(HttpStatusCode.OK, """{"data": []}""");
+        var client = BuildClientFromHandler(handler);
+
+        var act = () => client.GetOrganizationsAsync(new OrganizationsQuery { ReturnAll = true });
+
+        await act.Should().ThrowAsync<ArgumentException>().WithMessage("*between 1 and 3 fields*");
+        handler.RequestCount.Should().Be(0);
+    }
+
     // ── Playlists ────────────────────────────────────────────────────────────
 
     private const string OrgId = "550e8400-e29b-41d4-a716-446655440000";
@@ -376,7 +462,7 @@ public sealed class OrganizationClientTests
         var client = BuildClientFromHandler(handler);
 
         await client.GetOrganizationPlaylistsAsync(
-            OrgId, fields: ["id", "title"], pageToken: "a/b+c", pageSize: 10);
+            OrgId, new OrganizationPlaylistsQuery { Fields = ["id", "title"], PageToken = "a/b+c", PageSize = 10 });
 
         handler.LastRequest!.RequestUri!.PathAndQuery.Should().Be(
             $"/v1/organizations/{OrgId}/playlists?fields[]=id&fields[]=title&page_token=a%2Fb%2Bc&page_size=10");
@@ -398,7 +484,7 @@ public sealed class OrganizationClientTests
     {
         var client = BuildClient(HttpStatusCode.OK, """{"data": [ { "id": 7, "title": "Shorts" } ]}""");
 
-        var result = await client.GetOrganizationPlaylistsAsync(OrgId, fields: ["id", "title"]);
+        var result = await client.GetOrganizationPlaylistsAsync(OrgId, new OrganizationPlaylistsQuery { Fields = ["id", "title"] });
 
         var playlist = result.Data.Should().ContainSingle().Subject;
         playlist.Id.Should().Be(7);
@@ -428,7 +514,7 @@ public sealed class OrganizationClientTests
         var handler = new FakeHttpMessageHandler(HttpStatusCode.OK, """{"data": []}""");
         var client = BuildClientFromHandler(handler);
 
-        await client.GetOrganizationPlaylistsAsync(OrgId, acceptLanguage: "es-MX");
+        await client.GetOrganizationPlaylistsAsync(OrgId, new OrganizationPlaylistsQuery { AcceptLanguage = "es-MX" });
 
         handler.LastRequest!.Headers.AcceptLanguage.ToString().Should().Be("es-MX");
     }
@@ -458,10 +544,10 @@ public sealed class OrganizationClientTests
         var handler = new FakeHttpMessageHandler(HttpStatusCode.OK, """{"data": []}""");
         var client = BuildClientFromHandler(handler);
 
-        var act = () => client.GetOrganizationPlaylistsAsync(OrgId, pageToken: pageToken);
+        var act = () => client.GetOrganizationPlaylistsAsync(OrgId, new OrganizationPlaylistsQuery { PageToken = pageToken });
 
         await act.Should().ThrowAsync<ArgumentException>()
-            .WithParameterName("pageToken")
+            .WithParameterName("query")
             .WithMessage("*empty or whitespace*");
         handler.RequestCount.Should().Be(0);
     }
@@ -474,10 +560,10 @@ public sealed class OrganizationClientTests
         var handler = new FakeHttpMessageHandler(HttpStatusCode.OK, """{"data": []}""");
         var client = BuildClientFromHandler(handler);
 
-        var act = () => client.GetOrganizationPlaylistsAsync(OrgId, pageSize: pageSize);
+        var act = () => client.GetOrganizationPlaylistsAsync(OrgId, new OrganizationPlaylistsQuery { PageSize = pageSize });
 
         await act.Should().ThrowAsync<ArgumentOutOfRangeException>()
-            .WithParameterName("pageSize")
+            .WithParameterName("query")
             .WithMessage("*greater than zero*");
         handler.RequestCount.Should().Be(0);
     }
@@ -503,6 +589,19 @@ public sealed class OrganizationClientTests
             e.Level == LogLevel.Debug && e.Message == "Fetching playlists for organization org-1 (pageToken=(null)).");
         logger.Entries.Should().Contain(e =>
             e.Level == LogLevel.Debug && e.Message == "Fetched 1 playlist(s) for organization org-1.");
+    }
+
+    [Fact]
+    public async Task GetOrganizationPlaylistsAsync_SendsPageSizeStar_WhenReturnAll()
+    {
+        var handler = new FakeHttpMessageHandler(HttpStatusCode.OK, """{"data": []}""");
+        var client = BuildClientFromHandler(handler);
+
+        await client.GetOrganizationPlaylistsAsync(
+            OrgId, new OrganizationPlaylistsQuery { Fields = ["id", "title", "total"], ReturnAll = true });
+
+        handler.LastRequest!.RequestUri!.PathAndQuery.Should().Be(
+            $"/v1/organizations/{OrgId}/playlists?fields[]=id&fields[]=title&fields[]=total&page_size=*");
     }
 
     [Fact]

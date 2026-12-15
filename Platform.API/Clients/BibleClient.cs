@@ -41,6 +41,43 @@ internal sealed class BibleClient(HttpClient httpClient, ILogger<BibleClient> lo
     }
 
     /// <inheritdoc />
+    public async Task<PagedResult<BibleVersionSummary>> GetVersionsAsync(
+        BibleVersionsQuery query,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+
+        if (query.LanguageRanges is null || query.LanguageRanges.Count == 0)
+            throw new ArgumentException("At least one language range is required.", nameof(query));
+
+        if (query.LanguageRanges.Any(string.IsNullOrWhiteSpace))
+            throw new ArgumentException("Language ranges cannot contain empty or whitespace values.", nameof(query));
+
+        if (query.LicenseId is <= 0)
+            throw new ArgumentOutOfRangeException(nameof(query), query.LicenseId, "License id must be greater than zero.");
+
+        ListQuery.ValidatePaging(query.PageToken, query.PageSize, query.ReturnAll, query.Fields);
+
+        var url = new ListQuery("/v1/bibles")
+            .AddEach("language_ranges[]", query.LanguageRanges)
+            .Add("all_available", query.AllAvailable ? "true" : null)
+            .Add("license_id", query.LicenseId?.ToString(System.Globalization.CultureInfo.InvariantCulture))
+            .AddPaging(query.Fields, query.PageToken, query.PageSize, query.ReturnAll)
+            .ToString();
+
+        logger.LogDebug(
+            "Fetching Bible versions for language ranges '{LanguageRanges}' (pageToken={PageToken}).",
+            string.Join(",", query.LanguageRanges), query.PageToken);
+
+        var result = await ApiRequestHelper.GetJsonAsync<PagedResult<BibleVersionSummary>>(httpClient, url, logger, cancellationToken)
+            .ConfigureAwait(false);
+
+        var list = result ?? new PagedResult<BibleVersionSummary>();
+        logger.LogDebug("Fetched {Count} Bible version(s) from API.", list.Data.Count);
+        return list;
+    }
+
+    /// <inheritdoc />
     public async Task<BibleVersion> GetVersionAsync(int versionId, CancellationToken cancellationToken = default)
     {
         if (versionId <= 0)

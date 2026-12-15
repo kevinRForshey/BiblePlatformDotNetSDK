@@ -33,6 +33,26 @@ public interface IBibleClient
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Returns a paginated list of Bible versions using the full set of <c>/v1/bibles</c> filters:
+    /// multiple ordered language ranges, <c>all_available</c>, <c>license_id</c>, <c>fields[]</c>,
+    /// and <c>page_size=*</c>.
+    /// </summary>
+    /// <param name="query">The filters and paging to apply.</param>
+    /// <param name="cancellationToken">A token to cancel the operation.</param>
+    /// <returns>
+    /// A paged result containing <see cref="BibleVersionSummary"/> items. When
+    /// <see cref="BibleVersionsQuery.Fields"/> is set, unrequested fields hold their default values.
+    /// </returns>
+    /// <exception cref="ArgumentException">
+    /// <paramref name="query"/> has no language ranges, a blank range or field, a blank page token,
+    /// or an invalid <see cref="BibleVersionsQuery.ReturnAll"/> combination.
+    /// </exception>
+    /// <exception cref="ArgumentOutOfRangeException">The page size or license id isn't positive.</exception>
+    Task<PagedResult<BibleVersionSummary>> GetVersionsAsync(
+        BibleVersionsQuery query,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Returns full metadata for a single Bible version, including its list of available books.
     /// </summary>
     /// <param name="versionId">The numeric Bible version id (e.g. <c>3034</c> for BSB).</param>

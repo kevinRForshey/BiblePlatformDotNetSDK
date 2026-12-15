@@ -30,6 +30,27 @@ internal sealed class CachingBibleClient(
             cancellationToken: cancellationToken);
     }
 
+    public async Task<PagedResult<BibleVersionSummary>> GetVersionsAsync(
+        BibleVersionsQuery query,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+
+        // Every member that changes the request must be in the key. The page token goes last: it's
+        // opaque, while the list members are language tags / field names that never contain ':'.
+        var key = string.Create(
+            System.Globalization.CultureInfo.InvariantCulture,
+            $"yv:versions-q:{Join(query.LanguageRanges)}:{query.AllAvailable}:{query.LicenseId}:{Join(query.Fields)}:{query.PageSize}:{query.ReturnAll}:{query.PageToken}");
+
+        return await cache.GetOrCreateAsync(
+            key,
+            ct => new ValueTask<PagedResult<BibleVersionSummary>>(inner.GetVersionsAsync(query, ct)),
+            new HybridCacheEntryOptions { Expiration = opts.VersionsTtl },
+            cancellationToken: cancellationToken);
+
+        static string Join(IReadOnlyList<string>? values) => values is null ? string.Empty : string.Join(",", values);
+    }
+
     public async Task<BibleVersion> GetVersionAsync(int versionId, CancellationToken cancellationToken = default)
     {
         var key = $"yv:version:{versionId}";

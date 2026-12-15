@@ -216,6 +216,22 @@ public sealed class VersionReader(IBibleClient bibleClient)
 }
 ```
 
+For the full set of `/v1/bibles` filters, pass a `BibleVersionsQuery`: several ordered language
+ranges (the API answers with the first that has any Bibles), `AllAvailable`, `LicenseId`, `Fields`,
+and `ReturnAll` (`page_size=*`, which the API allows only with 1-3 `Fields`):
+
+```csharp
+var ids = await bibleClient.GetVersionsAsync(new BibleVersionsQuery
+{
+    LanguageRanges = ["es-MX", "es", "en"],
+    Fields = ["id", "abbreviation"],
+    ReturnAll = true,
+}, ct);
+```
+
+`IOrganizationClient.GetOrganizationsAsync(OrganizationsQuery)` and
+`GetOrganizationPlaylistsAsync(id, OrganizationPlaylistsQuery)` take the same `Fields` / `ReturnAll` options.
+
 ### Get books, chapters, and verses for a version
 
 `GetBooksAsync`, `GetChaptersAsync`, and `GetVersesAsync` are all backed by a single cached call
