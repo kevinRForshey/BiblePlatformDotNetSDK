@@ -41,5 +41,9 @@ client directly.
   directly for the same reason, and are named exemptions in `ApiClientBoundaryTests`. The reader
   pages, and any page not on that list, still go through `Platform.SDK.Services` (ADR 0001).
   Later client-only categories (Videos, Audio Bibles, Notes) follow this same default.
+- Search is the first of these categories to get a wrapper under this rule: `SearchService`
+  combines a verse search with a passage lookup per match (the search API returns references only)
+  and returns typed references, which the `BibleSearch` component needs. It covers verse search and
+  suggestions only; topic, image, video, and unified search stay client-only.
 - This decision is specific to these nine categories as of 2026-11-01; it doesn't forbid adding a
   Services wrapper for a *future* category where one is actually warranted.

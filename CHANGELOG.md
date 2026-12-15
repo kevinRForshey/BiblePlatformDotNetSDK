@@ -7,6 +7,14 @@ git tags (see `README.md` — "Versioning & Releases").
 ## [Unreleased]
 
 ### Added
+- `ISearchService` / `SearchService` (Platform.SDK.Services): `SearchVersesAsync` returns a
+  `VerseSearchPage` of `VerseSearchHit`s, each with a typed `Reference` and its plain-text
+  `Passage` resolved from the searched version (bounded-parallel lookups; a verse that can't be
+  fetched comes back without text instead of failing the page). `GetSuggestionsAsync` returns
+  completions, or trending queries for a blank query. Registered by `AddBibleComponents`.
+- `BibleSearch` component (Platform.SDK.Components): search box with debounced suggestions and
+  trending queries, verse results with text, did-you-mean, "Load more" paging, and an
+  `OnVerseSelected` callback. Demonstrated on `PlatformTestApp`'s `/search` page.
 - `PlatformTestApp` feature-demo pages, one per new SDK surface: `/versions`
   (`BibleVersionsQuery`), `/search` (every `ISearchClient` endpoint, including video search),
   `/videos` (`IVideoClient`), `/organizations` (`OrganizationsQuery` and playlists), `/audio`

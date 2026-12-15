@@ -12,7 +12,7 @@ public static class ServiceCollectionExtensions
     /// <summary>
     /// Registers the SDK services required by the Blazor components:
     /// <see cref="IVersionService"/>, <see cref="IBookService"/>, <see cref="IChapterService"/>,
-    /// <see cref="IPassageService"/>, <see cref="IHighlightService"/>,
+    /// <see cref="IPassageService"/>, <see cref="IHighlightService"/>, <see cref="ISearchService"/>,
     /// <see cref="IBibleReaderStateService"/>, and <see cref="IAuthSessionService"/>.
     /// Call this after <c>AddBibleApiClients</c> and <c>AddBibleOAuth</c>.
     /// </summary>
@@ -25,6 +25,7 @@ public static class ServiceCollectionExtensions
         services.TryAddScoped<IChapterService, ChapterService>();
         services.TryAddScoped<IPassageService, PassageService>();
         services.TryAddScoped<IHighlightService, HighlightService>();
+        services.TryAddScoped<ISearchService, SearchService>();
         services.TryAddScoped<IBibleReaderStateService, BibleReaderStateService>();
         services.TryAddScoped<IAuthSessionService, AuthSessionService>();
 

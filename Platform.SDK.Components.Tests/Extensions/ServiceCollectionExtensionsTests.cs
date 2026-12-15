@@ -11,7 +11,7 @@ namespace Platform.SDK.Components.Tests.Extensions;
 public sealed class ServiceCollectionExtensionsTests
 {
     [Fact]
-    public void AddBibleComponents_RegistersAllSixServicesAsScoped()
+    public void AddBibleComponents_RegistersAllServicesAsScoped()
     {
         var services = new ServiceCollection();
 
@@ -22,6 +22,7 @@ public sealed class ServiceCollectionExtensionsTests
         services.Should().Contain(d => d.ServiceType == typeof(IChapterService) && d.Lifetime == ServiceLifetime.Scoped);
         services.Should().Contain(d => d.ServiceType == typeof(IPassageService) && d.Lifetime == ServiceLifetime.Scoped);
         services.Should().Contain(d => d.ServiceType == typeof(IHighlightService) && d.Lifetime == ServiceLifetime.Scoped);
+        services.Should().Contain(d => d.ServiceType == typeof(ISearchService) && d.Lifetime == ServiceLifetime.Scoped);
         services.Should().Contain(d => d.ServiceType == typeof(IBibleReaderStateService) && d.Lifetime == ServiceLifetime.Scoped);
     }
 
@@ -54,6 +55,7 @@ public sealed class ServiceCollectionExtensionsTests
         services.AddSingleton(Mock.Of<IBibleClient>());
         services.AddSingleton(Mock.Of<IPassageClient>());
         services.AddSingleton(Mock.Of<IHighlightClient>());
+        services.AddSingleton(Mock.Of<ISearchClient>());
         services.AddBibleComponents();
 
         var provider = services.BuildServiceProvider();
@@ -63,6 +65,7 @@ public sealed class ServiceCollectionExtensionsTests
         provider.GetRequiredService<IChapterService>().Should().BeOfType<ChapterService>();
         provider.GetRequiredService<IPassageService>().Should().BeOfType<PassageService>();
         provider.GetRequiredService<IHighlightService>().Should().BeOfType<HighlightService>();
+        provider.GetRequiredService<ISearchService>().Should().BeOfType<SearchService>();
         provider.GetRequiredService<IBibleReaderStateService>().Should().BeOfType<BibleReaderStateService>();
     }
 
