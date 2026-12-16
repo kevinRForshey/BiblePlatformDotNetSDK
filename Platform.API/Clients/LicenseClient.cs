@@ -10,7 +10,7 @@ namespace Platform.API.Clients;
 /// <summary>
 /// Default implementation of <see cref="ILicenseClient"/>.
 /// </summary>
-internal sealed class LicenseClient(HttpClient httpClient, ILogger<LicenseClient> logger) : ILicenseClient
+internal sealed partial class LicenseClient(HttpClient httpClient, ILogger<LicenseClient> logger) : ILicenseClient
 {
     /// <inheritdoc />
     public async Task<IReadOnlyList<License>> GetLicensesAsync(
@@ -30,13 +30,13 @@ internal sealed class LicenseClient(HttpClient httpClient, ILogger<LicenseClient
             throw new ArgumentException("Content type cannot be empty or whitespace.", nameof(contentType));
 
         var url = BuildLicensesUrl(bibleId, developerId, allAvailable, contentType);
-        logger.LogDebug("Fetching licenses for Bible {BibleId}.", bibleId);
+        LogFetchingLicensesBible(logger, bibleId);
 
         var result = await ApiRequestHelper.GetJsonAsync<LicensesResponse>(httpClient, url, logger, cancellationToken)
             .ConfigureAwait(false);
 
         var licenses = result?.Data ?? [];
-        logger.LogDebug("Fetched {Count} license(s) for Bible {BibleId}.", licenses.Count, bibleId);
+        LogFetchedLicenseBibleCount(logger, licenses.Count, bibleId);
         return licenses;
     }
 
@@ -69,4 +69,10 @@ internal sealed class LicenseClient(HttpClient httpClient, ILogger<LicenseClient
 
         return sb.ToString();
     }
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Fetching licenses for Bible {BibleId}.")]
+    private static partial void LogFetchingLicensesBible(ILogger logger, int bibleId);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Fetched {Count} license(s) for Bible {BibleId}.")]
+    private static partial void LogFetchedLicenseBibleCount(ILogger logger, int count, int bibleId);
 }

@@ -11,7 +11,7 @@ namespace Platform.API.Clients;
 /// <summary>
 /// Default implementation of <see cref="IAudioBibleClient"/>.
 /// </summary>
-internal sealed class AudioBibleClient(HttpClient httpClient, ILogger<AudioBibleClient> logger) : IAudioBibleClient
+internal sealed partial class AudioBibleClient(HttpClient httpClient, ILogger<AudioBibleClient> logger) : IAudioBibleClient
 {
     private const int BookIdLength = 3;
     private const int MaxChapterIdLength = 7;
@@ -48,14 +48,14 @@ internal sealed class AudioBibleClient(HttpClient httpClient, ILogger<AudioBible
             .AddPaging(fields: null, query.PageToken, query.PageSize, returnAll: false)
             .ToString();
 
-        logger.LogDebug("Fetching audio Bibles (pageToken={PageToken}).", query.PageToken);
+        LogFetchingAudioBiblesPageToken(logger, query.PageToken);
 
         var result = await ApiRequestHelper.GetJsonAsync<PagedResult<AudioBible>>(httpClient, url, logger, cancellationToken)
             .ConfigureAwait(false);
 
         // 204 = nothing matches / past the end.
         var list = result ?? new PagedResult<AudioBible>();
-        logger.LogDebug("Fetched {Count} audio Bible(s) from API.", list.Data.Count);
+        LogFetchedAudioBibleCount(logger, list.Data.Count);
         return list;
     }
 
@@ -63,7 +63,7 @@ internal sealed class AudioBibleClient(HttpClient httpClient, ILogger<AudioBible
     public async Task<AudioBible> GetAudioBibleAsync(string audioBibleId, CancellationToken cancellationToken = default)
     {
         var path = AudioBiblePath(audioBibleId);
-        logger.LogDebug("Fetching audio Bible {AudioBibleId}.", audioBibleId);
+        LogFetchingAudioBible(logger, audioBibleId);
 
         var result = await ApiRequestHelper.GetJsonAsync<AudioBible>(httpClient, path, logger, cancellationToken)
             .ConfigureAwait(false);
@@ -71,7 +71,7 @@ internal sealed class AudioBibleClient(HttpClient httpClient, ILogger<AudioBible
         var audioBible = result ?? throw new BibleEmptyResponseException(
             $"Audio Bible '{audioBibleId}' was not found or returned an empty response.");
 
-        logger.LogDebug("Fetched audio Bible {AudioBibleId}.", audioBibleId);
+        LogFetchedAudioBible(logger, audioBibleId);
         return audioBible;
     }
 
@@ -79,7 +79,7 @@ internal sealed class AudioBibleClient(HttpClient httpClient, ILogger<AudioBible
     public async Task<BibleIndex> GetAudioBibleIndexAsync(string audioBibleId, CancellationToken cancellationToken = default)
     {
         var path = AudioBiblePath(audioBibleId) + "/index";
-        logger.LogDebug("Fetching index for audio Bible {AudioBibleId}.", audioBibleId);
+        LogFetchingIndexAudioBible(logger, audioBibleId);
 
         var result = await ApiRequestHelper.GetJsonAsync<BibleIndex>(httpClient, path, logger, cancellationToken)
             .ConfigureAwait(false);
@@ -87,7 +87,7 @@ internal sealed class AudioBibleClient(HttpClient httpClient, ILogger<AudioBible
         var index = result ?? throw new BibleEmptyResponseException(
             $"The index for audio Bible '{audioBibleId}' was not found or returned an empty response.");
 
-        logger.LogDebug("Fetched index for audio Bible {AudioBibleId} with {Count} book(s).", audioBibleId, index.Books.Count);
+        LogFetchedIndexAudioBibleBookCount(logger, audioBibleId, index.Books.Count);
         return index;
     }
 
@@ -95,13 +95,13 @@ internal sealed class AudioBibleClient(HttpClient httpClient, ILogger<AudioBible
     public async Task<IReadOnlyList<IndexBook>> GetAudioBibleBooksAsync(string audioBibleId, CancellationToken cancellationToken = default)
     {
         var path = AudioBiblePath(audioBibleId) + "/books";
-        logger.LogDebug("Fetching books for audio Bible {AudioBibleId}.", audioBibleId);
+        LogFetchingBooksAudioBible(logger, audioBibleId);
 
         var result = await ApiRequestHelper.GetJsonAsync<PagedResult<IndexBook>>(httpClient, path, logger, cancellationToken)
             .ConfigureAwait(false);
 
         var books = result?.Data ?? [];
-        logger.LogDebug("Fetched {Count} book(s) for audio Bible {AudioBibleId}.", books.Count, audioBibleId);
+        LogFetchedBookAudioBibleCount(logger, books.Count, audioBibleId);
         return books;
     }
 
@@ -110,7 +110,7 @@ internal sealed class AudioBibleClient(HttpClient httpClient, ILogger<AudioBible
         string audioBibleId, string bookId, CancellationToken cancellationToken = default)
     {
         var path = BookPath(audioBibleId, bookId);
-        logger.LogDebug("Fetching book {BookId} for audio Bible {AudioBibleId}.", bookId, audioBibleId);
+        LogFetchingBookAudioBible(logger, bookId, audioBibleId);
 
         var result = await ApiRequestHelper.GetJsonAsync<IndexBook>(httpClient, path, logger, cancellationToken)
             .ConfigureAwait(false);
@@ -118,7 +118,7 @@ internal sealed class AudioBibleClient(HttpClient httpClient, ILogger<AudioBible
         var book = result ?? throw new BibleEmptyResponseException(
             $"Book '{bookId}' of audio Bible '{audioBibleId}' was not found or returned an empty response.");
 
-        logger.LogDebug("Fetched book {BookId} for audio Bible {AudioBibleId}.", bookId, audioBibleId);
+        LogFetchedBookAudioBible(logger, bookId, audioBibleId);
         return book;
     }
 
@@ -127,14 +127,13 @@ internal sealed class AudioBibleClient(HttpClient httpClient, ILogger<AudioBible
         string audioBibleId, string bookId, CancellationToken cancellationToken = default)
     {
         var path = BookPath(audioBibleId, bookId) + "/chapters";
-        logger.LogDebug("Fetching chapters of book {BookId} for audio Bible {AudioBibleId}.", bookId, audioBibleId);
+        LogFetchingChaptersBookAudioBible(logger, bookId, audioBibleId);
 
         var result = await ApiRequestHelper.GetJsonAsync<PagedResult<IndexChapter>>(httpClient, path, logger, cancellationToken)
             .ConfigureAwait(false);
 
         var chapters = result?.Data ?? [];
-        logger.LogDebug(
-            "Fetched {Count} chapter(s) of book {BookId} for audio Bible {AudioBibleId}.", chapters.Count, bookId, audioBibleId);
+        LogFetchedChapterBookAudioBibleCount(logger, chapters.Count, bookId, audioBibleId);
         return chapters;
     }
 
@@ -152,8 +151,7 @@ internal sealed class AudioBibleClient(HttpClient httpClient, ILogger<AudioBible
                 $"Chapter id cannot be longer than {MaxChapterIdLength} characters.", nameof(chapterId));
 
         var path = $"{bookPath}/chapters/{Uri.EscapeDataString(chapterId)}";
-        logger.LogDebug(
-            "Fetching chapter {ChapterId} of book {BookId} for audio Bible {AudioBibleId}.", chapterId, bookId, audioBibleId);
+        LogFetchingChapterBookAudioBible(logger, chapterId, bookId, audioBibleId);
 
         var result = await ApiRequestHelper.GetJsonAsync<AudioChapter>(httpClient, path, logger, cancellationToken)
             .ConfigureAwait(false);
@@ -161,7 +159,7 @@ internal sealed class AudioBibleClient(HttpClient httpClient, ILogger<AudioBible
         var chapter = result ?? throw new BibleEmptyResponseException(
             $"Chapter '{chapterId}' of book '{bookId}' in audio Bible '{audioBibleId}' was not found or returned an empty response.");
 
-        logger.LogDebug("Fetched audio chapter {PassageId} ({DurationMs} ms).", chapter.PassageId, chapter.DurationMs);
+        LogFetchedAudioChapterMs(logger, chapter.PassageId, chapter.DurationMs);
         return chapter;
     }
 
@@ -187,4 +185,46 @@ internal sealed class AudioBibleClient(HttpClient httpClient, ILogger<AudioBible
 
         return $"{audioBiblePath}/books/{Uri.EscapeDataString(bookId)}";
     }
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Fetching audio Bibles (pageToken={PageToken}).")]
+    private static partial void LogFetchingAudioBiblesPageToken(ILogger logger, string? pageToken);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Fetched {Count} audio Bible(s) from API.")]
+    private static partial void LogFetchedAudioBibleCount(ILogger logger, int count);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Fetching audio Bible {AudioBibleId}.")]
+    private static partial void LogFetchingAudioBible(ILogger logger, string audioBibleId);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Fetched audio Bible {AudioBibleId}.")]
+    private static partial void LogFetchedAudioBible(ILogger logger, string audioBibleId);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Fetching index for audio Bible {AudioBibleId}.")]
+    private static partial void LogFetchingIndexAudioBible(ILogger logger, string audioBibleId);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Fetched index for audio Bible {AudioBibleId} with {Count} book(s).")]
+    private static partial void LogFetchedIndexAudioBibleBookCount(ILogger logger, string audioBibleId, int count);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Fetching books for audio Bible {AudioBibleId}.")]
+    private static partial void LogFetchingBooksAudioBible(ILogger logger, string audioBibleId);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Fetched {Count} book(s) for audio Bible {AudioBibleId}.")]
+    private static partial void LogFetchedBookAudioBibleCount(ILogger logger, int count, string audioBibleId);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Fetching book {BookId} for audio Bible {AudioBibleId}.")]
+    private static partial void LogFetchingBookAudioBible(ILogger logger, string bookId, string audioBibleId);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Fetched book {BookId} for audio Bible {AudioBibleId}.")]
+    private static partial void LogFetchedBookAudioBible(ILogger logger, string bookId, string audioBibleId);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Fetching chapters of book {BookId} for audio Bible {AudioBibleId}.")]
+    private static partial void LogFetchingChaptersBookAudioBible(ILogger logger, string bookId, string audioBibleId);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Fetched {Count} chapter(s) of book {BookId} for audio Bible {AudioBibleId}.")]
+    private static partial void LogFetchedChapterBookAudioBibleCount(ILogger logger, int count, string bookId, string audioBibleId);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Fetching chapter {ChapterId} of book {BookId} for audio Bible {AudioBibleId}.")]
+    private static partial void LogFetchingChapterBookAudioBible(ILogger logger, string chapterId, string bookId, string audioBibleId);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Fetched audio chapter {PassageId} ({DurationMs} ms).")]
+    private static partial void LogFetchedAudioChapterMs(ILogger logger, string passageId, int durationMs);
 }

@@ -11,7 +11,7 @@ namespace Platform.API.Clients;
 /// <summary>
 /// Default implementation of <see cref="IVerseOfTheDayClient"/>.
 /// </summary>
-internal sealed class VerseOfTheDayClient(HttpClient httpClient, ILogger<VerseOfTheDayClient> logger) : IVerseOfTheDayClient
+internal sealed partial class VerseOfTheDayClient(HttpClient httpClient, ILogger<VerseOfTheDayClient> logger) : IVerseOfTheDayClient
 {
     /// <inheritdoc />
     public async Task<IReadOnlyList<VerseOfTheDay>> GetVerseOfTheDaysAsync(
@@ -19,13 +19,13 @@ internal sealed class VerseOfTheDayClient(HttpClient httpClient, ILogger<VerseOf
         CancellationToken cancellationToken = default)
     {
         var url = BuildUrl("/v1/verse-of-the-days", languageRanges);
-        logger.LogDebug("Fetching verse-of-the-day calendar.");
+        LogFetchingVerseOfTheDayCalendar(logger);
 
         var result = await ApiRequestHelper.GetJsonAsync<VerseOfTheDaysResponse>(httpClient, url, logger, cancellationToken)
             .ConfigureAwait(false);
 
         var days = result?.Data ?? [];
-        logger.LogDebug("Fetched {Count} verse-of-the-day entr(y/ies) from API.", days.Count);
+        LogFetchedVerseOfTheDayEntryCount(logger, days.Count);
         return days;
     }
 
@@ -39,7 +39,7 @@ internal sealed class VerseOfTheDayClient(HttpClient httpClient, ILogger<VerseOf
             throw new ArgumentOutOfRangeException(nameof(day), day, "Day must be between 1 and 366.");
 
         var url = BuildUrl($"/v1/verse-of-the-days/{day}", languageRanges);
-        logger.LogDebug("Fetching verse-of-the-day entry for day {Day}.", day);
+        LogFetchingVerseOfTheDayEntry(logger, day);
 
         var result = await ApiRequestHelper.GetJsonAsync<VerseOfTheDay>(httpClient, url, logger, cancellationToken)
             .ConfigureAwait(false);
@@ -47,7 +47,7 @@ internal sealed class VerseOfTheDayClient(HttpClient httpClient, ILogger<VerseOf
         var entry = result ?? throw new BibleEmptyResponseException(
             $"The verse-of-the-day entry for day {day} was not found or returned an empty response.");
 
-        logger.LogDebug("Fetched verse-of-the-day entry for day {Day}.", day);
+        LogFetchedVerseOfTheDayEntry(logger, day);
         return entry;
     }
 
@@ -71,4 +71,16 @@ internal sealed class VerseOfTheDayClient(HttpClient httpClient, ILogger<VerseOf
 
         return sb.ToString();
     }
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Fetching verse-of-the-day calendar.")]
+    private static partial void LogFetchingVerseOfTheDayCalendar(ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Fetched {Count} verse-of-the-day entr(y/ies) from API.")]
+    private static partial void LogFetchedVerseOfTheDayEntryCount(ILogger logger, int count);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Fetching verse-of-the-day entry for day {Day}.")]
+    private static partial void LogFetchingVerseOfTheDayEntry(ILogger logger, int day);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Fetched verse-of-the-day entry for day {Day}.")]
+    private static partial void LogFetchedVerseOfTheDayEntry(ILogger logger, int day);
 }

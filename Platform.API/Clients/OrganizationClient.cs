@@ -12,7 +12,7 @@ namespace Platform.API.Clients;
 /// <summary>
 /// Default implementation of <see cref="IOrganizationClient"/>.
 /// </summary>
-internal sealed class OrganizationClient(HttpClient httpClient, ILogger<OrganizationClient> logger) : IOrganizationClient
+internal sealed partial class OrganizationClient(HttpClient httpClient, ILogger<OrganizationClient> logger) : IOrganizationClient
 {
     /// <inheritdoc />
     public async Task<PagedResult<Organization>> GetOrganizationsAsync(
@@ -29,14 +29,14 @@ internal sealed class OrganizationClient(HttpClient httpClient, ILogger<Organiza
             throw new ArgumentOutOfRangeException(nameof(pageSize), pageSize, "Page size must be greater than zero.");
 
         var url = BuildOrganizationsUrl(bibleIds, pageToken, pageSize);
-        logger.LogDebug("Fetching organizations (pageToken={PageToken}).", pageToken);
+        LogFetchingOrganizationsPageToken(logger, pageToken);
 
         var result = await ApiRequestHelper.GetJsonAsync<PagedResult<Organization>>(
                 httpClient, url, logger, cancellationToken, request => ApplyAcceptLanguage(request, acceptLanguage))
             .ConfigureAwait(false);
 
         var list = result ?? new PagedResult<Organization>();
-        logger.LogDebug("Fetched {Count} organization(s) from API.", list.Data.Count);
+        LogFetchedOrganizationCount(logger, list.Data.Count);
         return list;
     }
 
@@ -53,7 +53,7 @@ internal sealed class OrganizationClient(HttpClient httpClient, ILogger<Organiza
             .AddPaging(query.Fields, query.PageToken, query.PageSize, query.ReturnAll)
             .ToString();
 
-        logger.LogDebug("Fetching organizations (pageToken={PageToken}).", query.PageToken);
+        LogFetchingOrganizationsPageToken(logger, query.PageToken);
 
         var result = await ApiRequestHelper.GetJsonAsync<PagedResult<Organization>>(
                 httpClient, url, logger, cancellationToken,
@@ -61,7 +61,7 @@ internal sealed class OrganizationClient(HttpClient httpClient, ILogger<Organiza
             .ConfigureAwait(false);
 
         var list = result ?? new PagedResult<Organization>();
-        logger.LogDebug("Fetched {Count} organization(s) from API.", list.Data.Count);
+        LogFetchedOrganizationCount(logger, list.Data.Count);
         return list;
     }
 
@@ -74,7 +74,7 @@ internal sealed class OrganizationClient(HttpClient httpClient, ILogger<Organiza
         if (string.IsNullOrWhiteSpace(organizationId))
             throw new ArgumentException("Organization id is required.", nameof(organizationId));
 
-        logger.LogDebug("Fetching organization {OrganizationId}.", organizationId);
+        LogFetchingOrganization(logger, organizationId);
 
         var result = await ApiRequestHelper.GetJsonAsync<Organization>(
                 httpClient, $"/v1/organizations/{Uri.EscapeDataString(organizationId)}", logger, cancellationToken,
@@ -84,7 +84,7 @@ internal sealed class OrganizationClient(HttpClient httpClient, ILogger<Organiza
         var organization = result ?? throw new BibleEmptyResponseException(
             $"Organization '{organizationId}' was not found or returned an empty response.");
 
-        logger.LogDebug("Fetched organization {OrganizationId}.", organizationId);
+        LogFetchedOrganization(logger, organizationId);
         return organization;
     }
 
@@ -105,13 +105,13 @@ internal sealed class OrganizationClient(HttpClient httpClient, ILogger<Organiza
             throw new ArgumentOutOfRangeException(nameof(pageSize), pageSize, "Page size must be greater than zero.");
 
         var url = BuildOrganizationBiblesUrl(organizationId, pageToken, pageSize);
-        logger.LogDebug("Fetching Bible versions for organization {OrganizationId}.", organizationId);
+        LogFetchingBibleVersionsOrganization(logger, organizationId);
 
         var result = await ApiRequestHelper.GetJsonAsync<PagedResult<OrganizationBible>>(httpClient, url, logger, cancellationToken)
             .ConfigureAwait(false);
 
         var list = result ?? new PagedResult<OrganizationBible>();
-        logger.LogDebug("Fetched {Count} Bible version(s) for organization {OrganizationId}.", list.Data.Count, organizationId);
+        LogFetchedBibleVersionOrganizationCount(logger, list.Data.Count, organizationId);
         return list;
     }
 
@@ -129,7 +129,7 @@ internal sealed class OrganizationClient(HttpClient httpClient, ILogger<Organiza
             .AddPaging(query.Fields, query.PageToken, query.PageSize, query.ReturnAll)
             .ToString();
 
-        logger.LogDebug("Fetching playlists for organization {OrganizationId} (pageToken={PageToken}).", organizationId, query.PageToken);
+        LogFetchingPlaylistsOrganizationPageToken(logger, organizationId, query.PageToken);
 
         var result = await ApiRequestHelper.GetJsonAsync<PagedResult<Playlist>>(
                 httpClient, url, logger, cancellationToken,
@@ -138,7 +138,7 @@ internal sealed class OrganizationClient(HttpClient httpClient, ILogger<Organiza
 
         // 204 (nothing licensed / nothing in the requested languages / past the end) is a normal outcome.
         var list = result ?? new PagedResult<Playlist>();
-        logger.LogDebug("Fetched {Count} playlist(s) for organization {OrganizationId}.", list.Data.Count, organizationId);
+        LogFetchedPlaylistOrganizationCount(logger, list.Data.Count, organizationId);
         return list;
     }
 
@@ -154,7 +154,7 @@ internal sealed class OrganizationClient(HttpClient httpClient, ILogger<Organiza
         if (playlistId <= 0)
             throw new ArgumentOutOfRangeException(nameof(playlistId), playlistId, "Playlist id must be greater than zero.");
 
-        logger.LogDebug("Fetching playlist {PlaylistId} for organization {OrganizationId}.", playlistId, organizationId);
+        LogFetchingPlaylistOrganization(logger, playlistId, organizationId);
 
         var url = string.Create(
             CultureInfo.InvariantCulture,
@@ -168,7 +168,7 @@ internal sealed class OrganizationClient(HttpClient httpClient, ILogger<Organiza
         var playlist = result ?? throw new BibleEmptyResponseException(
             $"Playlist {playlistId} for organization '{organizationId}' was not found or returned an empty response.");
 
-        logger.LogDebug("Fetched playlist {PlaylistId} for organization {OrganizationId}.", playlistId, organizationId);
+        LogFetchedPlaylistOrganization(logger, playlistId, organizationId);
         return playlist;
     }
 
@@ -243,4 +243,34 @@ internal sealed class OrganizationClient(HttpClient httpClient, ILogger<Organiza
 
         return sb.ToString();
     }
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Fetching organizations (pageToken={PageToken}).")]
+    private static partial void LogFetchingOrganizationsPageToken(ILogger logger, string? pageToken);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Fetched {Count} organization(s) from API.")]
+    private static partial void LogFetchedOrganizationCount(ILogger logger, int count);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Fetching organization {OrganizationId}.")]
+    private static partial void LogFetchingOrganization(ILogger logger, string organizationId);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Fetched organization {OrganizationId}.")]
+    private static partial void LogFetchedOrganization(ILogger logger, string organizationId);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Fetching Bible versions for organization {OrganizationId}.")]
+    private static partial void LogFetchingBibleVersionsOrganization(ILogger logger, string organizationId);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Fetched {Count} Bible version(s) for organization {OrganizationId}.")]
+    private static partial void LogFetchedBibleVersionOrganizationCount(ILogger logger, int count, string organizationId);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Fetching playlists for organization {OrganizationId} (pageToken={PageToken}).")]
+    private static partial void LogFetchingPlaylistsOrganizationPageToken(ILogger logger, string organizationId, string? pageToken);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Fetched {Count} playlist(s) for organization {OrganizationId}.")]
+    private static partial void LogFetchedPlaylistOrganizationCount(ILogger logger, int count, string organizationId);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Fetching playlist {PlaylistId} for organization {OrganizationId}.")]
+    private static partial void LogFetchingPlaylistOrganization(ILogger logger, int playlistId, string organizationId);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Fetched playlist {PlaylistId} for organization {OrganizationId}.")]
+    private static partial void LogFetchedPlaylistOrganization(ILogger logger, int playlistId, string organizationId);
 }

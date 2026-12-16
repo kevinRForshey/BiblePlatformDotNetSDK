@@ -11,7 +11,7 @@ namespace Platform.API.Clients;
 /// <summary>
 /// Default implementation of <see cref="IImageClient"/>.
 /// </summary>
-internal sealed class ImageClient(HttpClient httpClient, ILogger<ImageClient> logger) : IImageClient
+internal sealed partial class ImageClient(HttpClient httpClient, ILogger<ImageClient> logger) : IImageClient
 {
     /// <inheritdoc />
     public async Task<PagedResult<VerseImage>> GetImagesAsync(
@@ -31,13 +31,13 @@ internal sealed class ImageClient(HttpClient httpClient, ILogger<ImageClient> lo
             throw new ArgumentOutOfRangeException(nameof(pageSize), pageSize, "Page size must be greater than zero.");
 
         var url = BuildImagesUrl(passageId, languageRanges, pageToken, pageSize);
-        logger.LogDebug("Fetching images (passageId={PassageId}).", passageId);
+        LogFetchingImagesPassageId(logger, passageId);
 
         var result = await ApiRequestHelper.GetJsonAsync<PagedResult<VerseImage>>(httpClient, url, logger, cancellationToken)
             .ConfigureAwait(false);
 
         var list = result ?? new PagedResult<VerseImage>();
-        logger.LogDebug("Fetched {Count} image(s) from API.", list.Data.Count);
+        LogFetchedImageCount(logger, list.Data.Count);
         return list;
     }
 
@@ -47,7 +47,7 @@ internal sealed class ImageClient(HttpClient httpClient, ILogger<ImageClient> lo
         if (string.IsNullOrWhiteSpace(imageId))
             throw new ArgumentException("Image id is required.", nameof(imageId));
 
-        logger.LogDebug("Fetching image {ImageId}.", imageId);
+        LogFetchingImage(logger, imageId);
 
         var result = await ApiRequestHelper.GetJsonAsync<VerseImage>(httpClient, $"/v1/images/{imageId}", logger, cancellationToken)
             .ConfigureAwait(false);
@@ -55,7 +55,7 @@ internal sealed class ImageClient(HttpClient httpClient, ILogger<ImageClient> lo
         var image = result ?? throw new BibleEmptyResponseException(
             $"Image '{imageId}' was not found or returned an empty response.");
 
-        logger.LogDebug("Fetched image {ImageId}.", imageId);
+        LogFetchedImage(logger, imageId);
         return image;
     }
 
@@ -104,4 +104,16 @@ internal sealed class ImageClient(HttpClient httpClient, ILogger<ImageClient> lo
 
         return sb.ToString();
     }
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Fetching images (passageId={PassageId}).")]
+    private static partial void LogFetchingImagesPassageId(ILogger logger, string? passageId);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Fetched {Count} image(s) from API.")]
+    private static partial void LogFetchedImageCount(ILogger logger, int count);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Fetching image {ImageId}.")]
+    private static partial void LogFetchingImage(ILogger logger, string imageId);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Fetched image {ImageId}.")]
+    private static partial void LogFetchedImage(ILogger logger, string imageId);
 }

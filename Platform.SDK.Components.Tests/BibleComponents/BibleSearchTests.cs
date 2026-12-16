@@ -210,6 +210,8 @@ public sealed class BibleSearchTests : BunitContext
         _search.Setup(s => s.GetSuggestionsAsync(It.IsAny<string?>(), It.IsAny<IReadOnlyList<string>>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(failure);
         var logger = new Mock<ILogger<BibleSearch>>();
+        // Source-generated log methods check IsEnabled first; a bare mock reports every level as off.
+        logger.Setup(l => l.IsEnabled(It.IsAny<LogLevel>())).Returns(true);
         Services.AddSingleton(logger.Object);
         var cut = Render();
 

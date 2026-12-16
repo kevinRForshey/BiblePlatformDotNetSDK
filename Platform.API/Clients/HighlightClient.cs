@@ -44,26 +44,26 @@ internal sealed partial class HighlightClient(
         var passageId = ToNormalizedUsfm(passage);
         var url = $"{HighlightsPath}?bible_id={bibleId}&passage_id={Uri.EscapeDataString(passageId)}";
 
-        logger.LogDebug("Fetching highlights for {PassageId} in Bible {BibleId}.", passageId, bibleId);
+        LogFetchingHighlightsBible(logger, passageId, bibleId);
 
         var result = await ApiRequestHelper.GetJsonAsync<HighlightsResponse>(httpClient, url, logger, cancellationToken)
             .ConfigureAwait(false);
 
         var list = result?.Data ?? [];
-        logger.LogDebug("Fetched {Count} highlight(s) for {PassageId}.", list.Count, passageId);
+        LogFetchedHighlightCount(logger, list.Count, passageId);
         return list;
     }
 
     /// <inheritdoc />
     public async Task<IReadOnlyList<string>> GetRecentColorsAsync(CancellationToken cancellationToken = default)
     {
-        logger.LogDebug("Fetching recently used highlight colors.");
+        LogFetchingRecentlyUsedHighlightColors(logger);
 
         var result = await ApiRequestHelper.GetJsonAsync<RecentColorsResponse>(httpClient, RecentColorsPath, logger, cancellationToken)
             .ConfigureAwait(false);
 
         var colors = result?.Data.Select(c => c.Color).ToList() ?? [];
-        logger.LogDebug("Fetched {Count} recent highlight color(s).", colors.Count);
+        LogFetchedRecentHighlightColorCount(logger, colors.Count);
         return colors;
     }
 
@@ -82,7 +82,7 @@ internal sealed partial class HighlightClient(
             throw new ArgumentException("Color must be a 6-digit hex string without a leading '#' (e.g. \"44aa44\").", nameof(color));
 
         var passageId = ToNormalizedUsfm(passage);
-        logger.LogDebug("Creating or updating highlight for {PassageId} in Bible {BibleId} with color {Color}.", passageId, bibleId, color);
+        LogCreatingOrUpdatingHighlightBible(logger, passageId, bibleId, color);
 
         var payload = new CreateOrUpdateHighlightRequest
         {
@@ -105,7 +105,7 @@ internal sealed partial class HighlightClient(
         var result = highlight ?? throw new BibleEmptyResponseException(
             $"Create-or-update highlight for '{passageId}' returned an empty response body.");
 
-        logger.LogDebug("Saved highlight for {PassageId}.", passageId);
+        LogSavedHighlight(logger, passageId);
         return result;
     }
 
@@ -118,12 +118,12 @@ internal sealed partial class HighlightClient(
 
         var passageId = ToNormalizedUsfm(passage);
         var url = $"{HighlightsPath}/{Uri.EscapeDataString(passageId)}?bible_id={bibleId}";
-        logger.LogDebug("Clearing highlights for {PassageId} in Bible {BibleId}.", passageId, bibleId);
+        LogClearingHighlightsBible(logger, passageId, bibleId);
 
         using var response = await httpClient.DeleteAsync(url, cancellationToken).ConfigureAwait(false);
         await ApiRequestHelper.EnsureSuccessAsync(response, url, logger, cancellationToken).ConfigureAwait(false);
 
-        logger.LogDebug("Cleared highlights for {PassageId}.", passageId);
+        LogClearedHighlights(logger, passageId);
     }
 
     /// <summary>
@@ -146,4 +146,28 @@ internal sealed partial class HighlightClient(
                 ex.ToString());
         }
     }
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Fetching highlights for {PassageId} in Bible {BibleId}.")]
+    private static partial void LogFetchingHighlightsBible(ILogger logger, string passageId, int bibleId);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Fetched {Count} highlight(s) for {PassageId}.")]
+    private static partial void LogFetchedHighlightCount(ILogger logger, int count, string passageId);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Fetching recently used highlight colors.")]
+    private static partial void LogFetchingRecentlyUsedHighlightColors(ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Fetched {Count} recent highlight color(s).")]
+    private static partial void LogFetchedRecentHighlightColorCount(ILogger logger, int count);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Creating or updating highlight for {PassageId} in Bible {BibleId} with color {Color}.")]
+    private static partial void LogCreatingOrUpdatingHighlightBible(ILogger logger, string passageId, int bibleId, string color);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Saved highlight for {PassageId}.")]
+    private static partial void LogSavedHighlight(ILogger logger, string passageId);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Clearing highlights for {PassageId} in Bible {BibleId}.")]
+    private static partial void LogClearingHighlightsBible(ILogger logger, string passageId, int bibleId);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Cleared highlights for {PassageId}.")]
+    private static partial void LogClearedHighlights(ILogger logger, string passageId);
 }

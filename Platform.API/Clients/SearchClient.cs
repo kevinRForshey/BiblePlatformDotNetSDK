@@ -12,7 +12,7 @@ namespace Platform.API.Clients;
 /// <summary>
 /// Default implementation of <see cref="ISearchClient"/>.
 /// </summary>
-internal sealed class SearchClient(HttpClient httpClient, ILogger<SearchClient> logger) : ISearchClient
+internal sealed partial class SearchClient(HttpClient httpClient, ILogger<SearchClient> logger) : ISearchClient
 {
     /// <inheritdoc />
     public async Task<IReadOnlyList<SearchQuerySuggestion>> GetSearchQueriesAsync(
@@ -31,13 +31,13 @@ internal sealed class SearchClient(HttpClient httpClient, ILogger<SearchClient> 
         if (trending.HasValue)
             AppendValue(sb, ref hasQuery, "trending", trending.Value ? "true" : "false");
 
-        logger.LogDebug("Fetching search query suggestions (query={Query}).", query);
+        LogFetchingSearchQuerySuggestionsQuery(logger, query);
 
         var result = await ApiRequestHelper.GetJsonAsync<SearchQuerySuggestionsResponse>(httpClient, sb.ToString(), logger, cancellationToken)
             .ConfigureAwait(false);
 
         var suggestions = result?.Data ?? [];
-        logger.LogDebug("Fetched {Count} search query suggestion(s) from API.", suggestions.Count);
+        LogFetchedSearchQuerySuggestionCount(logger, suggestions.Count);
         return suggestions;
     }
 
@@ -62,7 +62,7 @@ internal sealed class SearchClient(HttpClient httpClient, ILogger<SearchClient> 
         AppendValue(sb, ref hasQuery, "user_intent", userIntent);
         AppendArray(sb, ref hasQuery, "fields[]", fields);
 
-        logger.LogDebug("Performing unified search for query '{Query}' in Bible version {BibleId}.", query, bibleId);
+        LogPerformingUnifiedSearchQueryBible(logger, query, bibleId);
 
         var result = await ApiRequestHelper.GetJsonAsync<UnifiedSearchResult>(httpClient, sb.ToString(), logger, cancellationToken)
             .ConfigureAwait(false);
@@ -85,7 +85,7 @@ internal sealed class SearchClient(HttpClient httpClient, ILogger<SearchClient> 
         AppendValue(sb, ref hasQuery, "query", query);
         AppendArray(sb, ref hasQuery, "language_ranges[]", languageRanges);
 
-        logger.LogDebug("Searching topics for query '{Query}'.", query);
+        LogSearchingTopicsQuery(logger, query);
 
         var result = await ApiRequestHelper.GetJsonAsync<TopicSearchResult>(httpClient, sb.ToString(), logger, cancellationToken)
             .ConfigureAwait(false);
@@ -119,7 +119,7 @@ internal sealed class SearchClient(HttpClient httpClient, ILogger<SearchClient> 
         if (pageSize.HasValue)
             AppendValue(sb, ref hasQuery, "page_size", pageSize.Value.ToString(CultureInfo.InvariantCulture));
 
-        logger.LogDebug("Searching verses for query '{Query}' in Bible version {BibleId}.", query, bibleId);
+        LogSearchingVersesQueryBibleVersion(logger, query, bibleId);
 
         var result = await ApiRequestHelper.GetJsonAsync<VerseSearchResult>(httpClient, sb.ToString(), logger, cancellationToken)
             .ConfigureAwait(false);
@@ -151,7 +151,7 @@ internal sealed class SearchClient(HttpClient httpClient, ILogger<SearchClient> 
         if (pageSize.HasValue)
             AppendValue(sb, ref hasQuery, "page_size", pageSize.Value.ToString(CultureInfo.InvariantCulture));
 
-        logger.LogDebug("Searching images for query '{Query}' in Bible version {BibleId}.", query, bibleId);
+        LogSearchingImagesQueryBibleVersion(logger, query, bibleId);
 
         var result = await ApiRequestHelper.GetJsonAsync<ImageSearchResult>(httpClient, sb.ToString(), logger, cancellationToken)
             .ConfigureAwait(false);
@@ -186,7 +186,7 @@ internal sealed class SearchClient(HttpClient httpClient, ILogger<SearchClient> 
         if (pageSize.HasValue)
             AppendValue(sb, ref hasQuery, "page_size", pageSize.Value.ToString(CultureInfo.InvariantCulture));
 
-        logger.LogDebug("Searching videos for query '{Query}'.", query);
+        LogSearchingVideosQuery(logger, query);
 
         var result = await ApiRequestHelper.GetJsonAsync<VideoSearchResult>(
                 httpClient, sb.ToString(), logger, cancellationToken,
@@ -196,7 +196,7 @@ internal sealed class SearchClient(HttpClient httpClient, ILogger<SearchClient> 
         // A paged, license-filtered search: "nothing matched / no licenses / past the end" is a
         // normal outcome (possibly a 204), so return an empty page rather than throwing.
         var page = result ?? new VideoSearchResult();
-        logger.LogDebug("Fetched {Count} video search result(s) from API.", page.Videos.Count);
+        LogFetchedVideoSearchResultCount(logger, page.Videos.Count);
         return page;
     }
 
@@ -254,4 +254,28 @@ internal sealed class SearchClient(HttpClient httpClient, ILogger<SearchClient> 
             hasQuery = true;
         }
     }
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Fetching search query suggestions (query={Query}).")]
+    private static partial void LogFetchingSearchQuerySuggestionsQuery(ILogger logger, string? query);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Fetched {Count} search query suggestion(s) from API.")]
+    private static partial void LogFetchedSearchQuerySuggestionCount(ILogger logger, int count);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Performing unified search for query '{Query}' in Bible version {BibleId}.")]
+    private static partial void LogPerformingUnifiedSearchQueryBible(ILogger logger, string? query, int bibleId);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Searching topics for query '{Query}'.")]
+    private static partial void LogSearchingTopicsQuery(ILogger logger, string? query);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Searching verses for query '{Query}' in Bible version {BibleId}.")]
+    private static partial void LogSearchingVersesQueryBibleVersion(ILogger logger, string? query, int bibleId);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Searching images for query '{Query}' in Bible version {BibleId}.")]
+    private static partial void LogSearchingImagesQueryBibleVersion(ILogger logger, string? query, int bibleId);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Searching videos for query '{Query}'.")]
+    private static partial void LogSearchingVideosQuery(ILogger logger, string? query);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Fetched {Count} video search result(s) from API.")]
+    private static partial void LogFetchedVideoSearchResultCount(ILogger logger, int count);
 }

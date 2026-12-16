@@ -17,6 +17,10 @@ git tags (see `README.md` — "Versioning & Releases").
   (`_manifest/spdx_2.2/manifest.spdx.json`).
 
 ### Changed
+- All library logging goes through source-generated `[LoggerMessage]` methods instead of
+  `logger.LogDebug(...)`-style extension calls: no message parsing or argument boxing per call, and
+  nothing is formatted when the level is disabled. Messages and levels are unchanged; each log event
+  now has a stable event name (its method name).
 - The outbound rate limiter is now an internal `TimeProvider`-driven token bucket instead of
   `System.Threading.RateLimiting.TokenBucketRateLimiter`, whose refill timer cannot be faked. Burst
   size, refill rate, queue limit, oldest-first queueing and cancellation behave as before. Its tests
@@ -25,6 +29,11 @@ git tags (see `README.md` — "Versioning & Releases").
 ### Build
 - CodeQL code scanning (C# and workflow files) on pushes, PRs and weekly.
 - Mutation testing (Stryker.NET) in CI with an enforced minimum score per library.
+- Library projects are analyzed at `AnalysisLevel=latest-recommended`, with warnings as errors.
+- Releases are automated: pushing a `v*` tag builds, tests, validates and packs the libraries and
+  publishes a GitHub release with the tag's changelog section and the packages attached.
+- A documentation site (DocFX: guides plus a generated API reference) is published to GitHub Pages
+  from `Main`; PRs fail on broken doc links or cross-references.
 
 ## [0.2.0] - 2026-12-15
 

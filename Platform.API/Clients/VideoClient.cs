@@ -11,7 +11,7 @@ namespace Platform.API.Clients;
 /// <summary>
 /// Default implementation of <see cref="IVideoClient"/>.
 /// </summary>
-internal sealed class VideoClient(HttpClient httpClient, ILogger<VideoClient> logger) : IVideoClient
+internal sealed partial class VideoClient(HttpClient httpClient, ILogger<VideoClient> logger) : IVideoClient
 {
     /// <inheritdoc />
     public async Task<PagedResult<Video>> GetVideosAsync(
@@ -31,14 +31,14 @@ internal sealed class VideoClient(HttpClient httpClient, ILogger<VideoClient> lo
             throw new ArgumentOutOfRangeException(nameof(pageSize), pageSize, "Page size must be greater than zero.");
 
         var url = BuildVideosUrl(organizationIds, playlistIds, languageRanges, runtimeRanges, pageToken, pageSize);
-        logger.LogDebug("Fetching videos (pageToken={PageToken}).", pageToken);
+        LogFetchingVideosPageToken(logger, pageToken);
 
         var result = await ApiRequestHelper.GetJsonAsync<PagedResult<Video>>(
                 httpClient, url, logger, cancellationToken, request => ApplyAcceptLanguage(request, acceptLanguage))
             .ConfigureAwait(false);
 
         var list = result ?? new PagedResult<Video>();
-        logger.LogDebug("Fetched {Count} video(s) from API.", list.Data.Count);
+        LogFetchedVideoCount(logger, list.Data.Count);
         return list;
     }
 
@@ -51,7 +51,7 @@ internal sealed class VideoClient(HttpClient httpClient, ILogger<VideoClient> lo
         if (string.IsNullOrWhiteSpace(videoId))
             throw new ArgumentException("Video id is required.", nameof(videoId));
 
-        logger.LogDebug("Fetching video {VideoId}.", videoId);
+        LogFetchingVideo(logger, videoId);
 
         var result = await ApiRequestHelper.GetJsonAsync<Video>(
                 httpClient, $"/v1/videos/{Uri.EscapeDataString(videoId)}", logger, cancellationToken,
@@ -61,7 +61,7 @@ internal sealed class VideoClient(HttpClient httpClient, ILogger<VideoClient> lo
         var video = result ?? throw new BibleEmptyResponseException(
             $"Video '{videoId}' was not found or returned an empty response.");
 
-        logger.LogDebug("Fetched video {VideoId}.", videoId);
+        LogFetchedVideo(logger, videoId);
         return video;
     }
 
@@ -113,4 +113,16 @@ internal sealed class VideoClient(HttpClient httpClient, ILogger<VideoClient> lo
 
         return sb.ToString();
     }
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Fetching videos (pageToken={PageToken}).")]
+    private static partial void LogFetchingVideosPageToken(ILogger logger, string? pageToken);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Fetched {Count} video(s) from API.")]
+    private static partial void LogFetchedVideoCount(ILogger logger, int count);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Fetching video {VideoId}.")]
+    private static partial void LogFetchingVideo(ILogger logger, string videoId);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Fetched video {VideoId}.")]
+    private static partial void LogFetchedVideo(ILogger logger, string videoId);
 }

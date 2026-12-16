@@ -80,3 +80,9 @@ appsettings.*.local.json
 /.serena/
 /.tokensave/
 /CLAUDE.md
+
+# DocFX output (docs/docfx.json): the site and the generated API metadata.
+/docs/_site/
+/docs/api/*.yml
+/docs/api/.manifest
+/.docs-build/

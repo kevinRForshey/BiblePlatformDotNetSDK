@@ -8,6 +8,7 @@ using Microsoft.Extensions.Logging;
 
 using Platform.API.Exceptions;
 using Platform.API.Http;
+using Platform.API.Logging;
 using Platform.API.Models;
 
 namespace Platform.API.Clients;
@@ -47,13 +48,13 @@ internal sealed partial class NoteClient(HttpClient httpClient, ILogger<NoteClie
             .AddPaging(fields: null, query.PageToken, query.PageSize, returnAll: false)
             .ToString();
 
-        logger.LogDebug("Fetching notes (pageToken={PageToken}).", query.PageToken);
+        LogFetchingNotesPageToken(logger, query.PageToken);
 
         var result = await ApiRequestHelper.GetJsonAsync<PagedResult<Note>>(httpClient, url, logger, cancellationToken)
             .ConfigureAwait(false);
 
         var list = result ?? new PagedResult<Note>();
-        logger.LogDebug("Fetched {Count} note(s) from API.", list.Data.Count);
+        LogFetchedNoteCount(logger, list.Data.Count);
         return list;
     }
 
@@ -61,7 +62,7 @@ internal sealed partial class NoteClient(HttpClient httpClient, ILogger<NoteClie
     public async Task<Note> GetNoteAsync(string noteId, CancellationToken cancellationToken = default)
     {
         var path = NotePath(noteId);
-        logger.LogDebug("Fetching note {NoteId}.", noteId);
+        LogFetchingNote(logger, noteId);
 
         var result = await ApiRequestHelper.GetJsonAsync<Note>(httpClient, path, logger, cancellationToken)
             .ConfigureAwait(false);
@@ -96,14 +97,14 @@ internal sealed partial class NoteClient(HttpClient httpClient, ILogger<NoteClie
         if (request.Tags is not null)
             body["tags"] = TagsNode(request.Tags, nameof(request));
 
-        logger.LogDebug("Creating note (requestId={RequestId}).", requestId);
+        LogCreatingNoteRequestId(logger, requestId);
 
         using var content = JsonContent.Create(body);
         using var response = await httpClient.PostAsync(NotesPath, content, cancellationToken).ConfigureAwait(false);
         var note = await ReadNoteAsync(response, NotesPath, "Create note returned an empty response body.", cancellationToken)
             .ConfigureAwait(false);
 
-        logger.LogDebug("Created note {NoteId}.", note.Id);
+        LogCreatedNote(logger, note.Id);
         return note;
     }
 
@@ -137,14 +138,14 @@ internal sealed partial class NoteClient(HttpClient httpClient, ILogger<NoteClie
         if (body.Count == 0)
             throw new ArgumentException("At least one field must be set to update a note.", nameof(update));
 
-        logger.LogDebug("Updating note {NoteId} ({Fields}).", noteId, string.Join(", ", body.Select(p => p.Key)));
+        LogUpdatingNote(logger, noteId, new JoinedLogValue(((IDictionary<string, JsonNode?>)body).Keys));
 
         using var content = JsonContent.Create(body);
         using var response = await httpClient.PatchAsync(path, content, cancellationToken).ConfigureAwait(false);
         var note = await ReadNoteAsync(response, path, $"Update of note '{noteId}' returned an empty response body.", cancellationToken)
             .ConfigureAwait(false);
 
-        logger.LogDebug("Updated note {NoteId}.", noteId);
+        LogUpdatedNote(logger, noteId);
         return note;
     }
 
@@ -152,12 +153,12 @@ internal sealed partial class NoteClient(HttpClient httpClient, ILogger<NoteClie
     public async Task DeleteNoteAsync(string noteId, CancellationToken cancellationToken = default)
     {
         var path = NotePath(noteId);
-        logger.LogDebug("Deleting note {NoteId}.", noteId);
+        LogDeletingNote(logger, noteId);
 
         using var response = await httpClient.DeleteAsync(path, cancellationToken).ConfigureAwait(false);
         await ApiRequestHelper.EnsureSuccessAsync(response, path, logger, cancellationToken).ConfigureAwait(false);
 
-        logger.LogDebug("Deleted note {NoteId}.", noteId);
+        LogDeletedNote(logger, noteId);
     }
 
     // -------------------------------------------------------------------------
@@ -233,4 +234,31 @@ internal sealed partial class NoteClient(HttpClient httpClient, ILogger<NoteClie
 
         return new JsonArray([.. tags.Select(t => (JsonNode?)t)]);
     }
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Fetching notes (pageToken={PageToken}).")]
+    private static partial void LogFetchingNotesPageToken(ILogger logger, string? pageToken);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Fetched {Count} note(s) from API.")]
+    private static partial void LogFetchedNoteCount(ILogger logger, int count);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Fetching note {NoteId}.")]
+    private static partial void LogFetchingNote(ILogger logger, string noteId);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Creating note (requestId={RequestId}).")]
+    private static partial void LogCreatingNoteRequestId(ILogger logger, Guid requestId);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Created note {NoteId}.")]
+    private static partial void LogCreatedNote(ILogger logger, string noteId);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Updating note {NoteId} ({Fields}).")]
+    private static partial void LogUpdatingNote(ILogger logger, string noteId, JoinedLogValue fields);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Updated note {NoteId}.")]
+    private static partial void LogUpdatedNote(ILogger logger, string noteId);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Deleting note {NoteId}.")]
+    private static partial void LogDeletingNote(ILogger logger, string noteId);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Deleted note {NoteId}.")]
+    private static partial void LogDeletedNote(ILogger logger, string noteId);
 }

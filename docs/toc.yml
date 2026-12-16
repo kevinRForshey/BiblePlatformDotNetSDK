@@ -1,0 +1,12 @@
+- name: Getting started
+  href: getting-started.md
+- name: Authentication
+  href: authentication.md
+- name: OAuth guide
+  href: oauth-guide.md
+- name: Architecture decisions
+  href: adr/
+- name: Mutation testing
+  href: mutation-testing.md
+- name: API reference
+  href: api/

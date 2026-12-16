@@ -11,7 +11,7 @@ namespace Platform.API.Http;
 /// Centralises error logging and JSON deserialization so individual clients
 /// stay focused on their own request-building logic.
 /// </summary>
-internal static class ApiRequestHelper
+internal static partial class ApiRequestHelper
 {
     /// <summary>
     /// Throws <see cref="BibleApiException"/> when the response has a non-success
@@ -26,9 +26,7 @@ internal static class ApiRequestHelper
         if (!response.IsSuccessStatusCode)
         {
             var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-            logger.LogError(
-                "API request to '{Url}' failed with HTTP {StatusCode} {ReasonPhrase}. Response body: {Body}",
-                url, (int)response.StatusCode, response.ReasonPhrase, body);
+            LogRequestFailedHttpResponseBody(logger, url, (int)response.StatusCode, response.ReasonPhrase, body);
             throw new BibleApiException(
                 response.StatusCode,
                 $"API request to '{url}' failed with status {(int)response.StatusCode} ({response.ReasonPhrase}).",
@@ -78,7 +76,7 @@ internal static class ApiRequestHelper
         // existing null fallback (e.g. an empty PagedResult) instead of surfacing a JsonException.
         if (response.StatusCode == System.Net.HttpStatusCode.NoContent)
         {
-            logger.LogDebug("API request to '{Url}' returned 204 No Content.", relativeUrl);
+            LogRequestReturnedNoContent(logger, relativeUrl);
             return default;
         }
 
@@ -86,4 +84,10 @@ internal static class ApiRequestHelper
             .ReadFromJsonAsync<T>(cancellationToken: cancellationToken)
             .ConfigureAwait(false);
     }
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "API request to '{Url}' failed with HTTP {StatusCode} {ReasonPhrase}. Response body: {Body}")]
+    private static partial void LogRequestFailedHttpResponseBody(ILogger logger, string url, int statusCode, string? reasonPhrase, string body);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "API request to '{Url}' returned 204 No Content.")]
+    private static partial void LogRequestReturnedNoContent(ILogger logger, string url);
 }

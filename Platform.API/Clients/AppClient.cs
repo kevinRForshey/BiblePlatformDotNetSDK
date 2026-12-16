@@ -9,7 +9,7 @@ namespace Platform.API.Clients;
 /// <summary>
 /// Default implementation of <see cref="IAppClient"/>.
 /// </summary>
-internal sealed class AppClient(HttpClient httpClient, ILogger<AppClient> logger) : IAppClient
+internal sealed partial class AppClient(HttpClient httpClient, ILogger<AppClient> logger) : IAppClient
 {
     /// <inheritdoc />
     public async Task<App> GetAppAsync(string appId, CancellationToken cancellationToken = default)
@@ -17,7 +17,7 @@ internal sealed class AppClient(HttpClient httpClient, ILogger<AppClient> logger
         if (string.IsNullOrWhiteSpace(appId))
             throw new ArgumentException("App id is required.", nameof(appId));
 
-        logger.LogDebug("Fetching app {AppId}.", appId);
+        LogFetchingApp(logger, appId);
 
         var result = await ApiRequestHelper.GetJsonAsync<App>(httpClient, $"/v1/apps/{appId}", logger, cancellationToken)
             .ConfigureAwait(false);
@@ -25,7 +25,13 @@ internal sealed class AppClient(HttpClient httpClient, ILogger<AppClient> logger
         var app = result ?? throw new BibleEmptyResponseException(
             $"App {appId} was not found or returned an empty response.");
 
-        logger.LogDebug("Fetched app {AppId} ({Name}).", appId, app.Name);
+        LogFetchedApp(logger, appId, app.Name);
         return app;
     }
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Fetching app {AppId}.")]
+    private static partial void LogFetchingApp(ILogger logger, string appId);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Fetched app {AppId} ({Name}).")]
+    private static partial void LogFetchedApp(ILogger logger, string appId, string name);
 }

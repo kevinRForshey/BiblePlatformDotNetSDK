@@ -36,8 +36,7 @@ internal sealed partial class PassageClient(
         var normalizedUsfm = usfm.ToString();
         var url = BuildPassageUrl(versionId, normalizedUsfm, resolvedOptions);
 
-        logger.LogDebug("Fetching passage {Usfm} from version {VersionId} (format={Format}).",
-            normalizedUsfm, versionId, resolvedOptions.Format);
+        LogFetchingPassageVersionFormat(logger, normalizedUsfm, versionId, resolvedOptions.Format);
 
         var passage = await ApiRequestHelper.GetJsonAsync<Passage>(httpClient, url, logger, cancellationToken)
             .ConfigureAwait(false);
@@ -45,7 +44,7 @@ internal sealed partial class PassageClient(
         var result = passage ?? throw new BibleEmptyResponseException(
             $"The API returned an empty body for passage '{normalizedUsfm}' (version {versionId}).");
 
-        logger.LogDebug("Fetched passage {Usfm} from version {VersionId}.", normalizedUsfm, versionId);
+        LogFetchedPassageVersion(logger, normalizedUsfm, versionId);
         return result;
     }
 
@@ -70,4 +69,10 @@ internal sealed partial class PassageClient(
 
         return sb.ToString();
     }
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Fetching passage {Usfm} from version {VersionId} (format={Format}).")]
+    private static partial void LogFetchingPassageVersionFormat(ILogger logger, string usfm, int versionId, PassageFormat format);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Fetched passage {Usfm} from version {VersionId}.")]
+    private static partial void LogFetchedPassageVersion(ILogger logger, string usfm, int versionId);
 }

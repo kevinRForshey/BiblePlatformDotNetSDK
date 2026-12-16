@@ -1,0 +1,47 @@
+{
+  "$schema": "https://raw.githubusercontent.com/dotnet/docfx/main/schemas/docfx.schema.json",
+  "metadata": [
+    {
+      "src": [
+        {
+          "src": "..",
+          "files": [
+            "Platform.API.Models/Platform.API.Models.csproj",
+            "BiblePlatform.UsfmReferences/BiblePlatform.UsfmReferences.csproj",
+            "Platform.API/Platform.API.csproj",
+            "Platform.SDK.Services/Platform.SDK.Services.csproj",
+            "Platform.SDK.Components/Platform.SDK.Components.csproj"
+          ]
+        }
+      ],
+      "dest": "api",
+      "properties": {
+        "Configuration": "Release"
+      },
+      "memberLayout": "separatePages",
+      "enumSortOrder": "declaringOrder"
+    }
+  ],
+  "build": {
+    "content": [
+      { "files": ["index.md", "toc.yml", "getting-started.md", "authentication.md", "oauth-guide.md", "mutation-testing.md"] },
+      { "files": ["adr/*.md", "adr/toc.yml"] },
+      { "files": ["api/*.yml", "api/index.md"] }
+    ],
+    "resource": [
+      { "files": ["images/**"] }
+    ],
+    "output": "_site",
+    "template": ["default", "modern"],
+    "globalMetadata": {
+      "_appName": "Bible Platform SDK for .NET",
+      "_appTitle": "Bible Platform SDK for .NET",
+      "_appFooter": "Unofficial; not affiliated with or endorsed by YouVersion / Life.Church.",
+      "_enableSearch": true,
+      "_gitContribute": {
+        "repo": "https://github.com/kevinRForshey/BiblePlatformDotNetSDK",
+        "branch": "Main"
+      }
+    }
+  }
+}
