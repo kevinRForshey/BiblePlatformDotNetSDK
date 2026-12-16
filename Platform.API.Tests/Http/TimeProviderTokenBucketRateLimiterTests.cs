@@ -129,7 +129,7 @@ public sealed class TimeProviderTokenBucketRateLimiterTests
     [Fact]
     public async Task Dispose_FailsQueuedRequests_AndRejectsNewOnes()
     {
-        var limiter = Create(new FakeTimeProvider(), tokenLimit: 1, queueLimit: 1);
+        using var limiter = Create(new FakeTimeProvider(), tokenLimit: 1, queueLimit: 1);
         limiter.AttemptAcquire().IsAcquired.Should().BeTrue();
         var queued = limiter.AcquireAsync().AsTask();
 
@@ -144,7 +144,7 @@ public sealed class TimeProviderTokenBucketRateLimiterTests
     public void Dispose_StopsReplenishment()
     {
         var clock = new FakeTimeProvider();
-        var limiter = Create(clock);
+        using var limiter = Create(clock);
 
         limiter.Dispose();
 
