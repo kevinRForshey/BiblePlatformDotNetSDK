@@ -20,6 +20,9 @@ namespace Platform.SDK.Components.BibleComponents
 
         /// <inheritdoc/>
         public void Dispose()
-            => State.OnStateChanged -= OnStateChangedHandler;
+        {
+            State.OnStateChanged -= OnStateChangedHandler;
+            GC.SuppressFinalize(this);
+        }
     }
 }

@@ -3,6 +3,7 @@ using System.Linq;
 using System.Text;
 
 using FluentAssertions;
+using Microsoft.Extensions.Time.Testing;
 
 using Platform.API.OAuth;
 
@@ -348,6 +349,66 @@ public sealed class OAuthTokenResponseTests
         };
 
         token.GetDisplayIdentity().Should().Be("id-sub");
+    }
+
+    // -------------------------------------------------------------------------
+    // IsExpired(TimeProvider) — exact boundaries against a fake clock
+    // -------------------------------------------------------------------------
+
+    private static readonly DateTimeOffset Received = new(2026, 1, 1, 12, 0, 0, TimeSpan.Zero);
+
+    [Fact]
+    public void IsExpired_WithClock_IsFalseOneTickBeforeBufferedExpiry()
+    {
+        var token = new OAuthTokenResponse { AccessToken = "tok", ExpiresIn = 3600, ReceivedAt = Received };
+        var clock = new FakeTimeProvider(Received.AddSeconds(3600 - 60).AddTicks(-1));
+
+        token.IsExpired(clock, bufferSeconds: 60).Should().BeFalse();
+    }
+
+    [Fact]
+    public void IsExpired_WithClock_IsTrueExactlyAtBufferedExpiry()
+    {
+        var token = new OAuthTokenResponse { AccessToken = "tok", ExpiresIn = 3600, ReceivedAt = Received };
+        var clock = new FakeTimeProvider(Received.AddSeconds(3600 - 60));
+
+        token.IsExpired(clock, bufferSeconds: 60).Should().BeTrue();
+    }
+
+    [Fact]
+    public void IsExpired_WithClock_TurnsTrueAsTheClockAdvances()
+    {
+        var token = new OAuthTokenResponse { AccessToken = "tok", ExpiresIn = 120, ReceivedAt = Received };
+        var clock = new FakeTimeProvider(Received);
+
+        token.IsExpired(clock, bufferSeconds: 0).Should().BeFalse();
+        clock.Advance(TimeSpan.FromSeconds(119));
+        token.IsExpired(clock, bufferSeconds: 0).Should().BeFalse();
+        clock.Advance(TimeSpan.FromSeconds(1));
+        token.IsExpired(clock, bufferSeconds: 0).Should().BeTrue();
+    }
+
+    [Fact]
+    public void IsExpired_WithClock_UsesJwtExpClaimBoundary_WhenExpiresInMissing()
+    {
+        var exp = Received.AddHours(1);
+        var token = new OAuthTokenResponse
+        {
+            AccessToken = BuildUnsignedJwt(("exp", exp.ToUnixTimeSeconds().ToString())),
+        };
+
+        token.IsExpired(new FakeTimeProvider(exp.AddSeconds(-61)), bufferSeconds: 60).Should().BeFalse();
+        token.IsExpired(new FakeTimeProvider(exp.AddSeconds(-60)), bufferSeconds: 60).Should().BeTrue();
+    }
+
+    [Fact]
+    public void IsExpired_WithNullClock_Throws()
+    {
+        var token = new OAuthTokenResponse { AccessToken = "tok", ExpiresIn = 3600 };
+
+        var act = () => token.IsExpired(null!);
+
+        act.Should().Throw<ArgumentNullException>().WithParameterName("timeProvider");
     }
 
     // -------------------------------------------------------------------------

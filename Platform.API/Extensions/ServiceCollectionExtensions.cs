@@ -85,6 +85,7 @@ public static class ServiceCollectionExtensions
             .ValidateOnStart();
 
         services.AddTransient<AppKeyDelegatingHandler>();
+        services.TryAddSingleton(TimeProvider.System);
         services.AddTransient<OutboundRateLimitingHandler>();
 
         // Register USFM reference service as singleton (stateless, thread-safe)
@@ -137,6 +138,7 @@ public static class ServiceCollectionExtensions
             .ValidateOnStart();
 
         services.AddTransient<AppKeyDelegatingHandler>();
+        services.TryAddSingleton(TimeProvider.System);
         services.AddTransient<OutboundRateLimitingHandler>();
 
         // Register USFM reference service as singleton (stateless, thread-safe)

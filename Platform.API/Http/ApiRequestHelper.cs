@@ -54,6 +54,8 @@ internal static class ApiRequestHelper
     /// <paramref name="configureRequest"/> to set per-request headers (e.g.
     /// <c>Accept-Language</c>) that can't be set once on the shared, pooled <see cref="HttpClient"/>.
     /// </summary>
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1068:CancellationToken parameters must come last",
+        Justification = "Extends the four-argument overload with a trailing optional callback; keeps the 40+ call sites uniform.")]
     internal static async Task<T?> GetJsonAsync<T>(
         HttpClient httpClient,
         string relativeUrl,

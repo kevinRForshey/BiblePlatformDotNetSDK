@@ -50,4 +50,21 @@ public sealed class VerseRangeTests
 
         ranges.Should().Equal(new VerseRange(1, 1), new VerseRange(1, 3), new VerseRange(10, 10));
     }
+
+    [Theory]
+    [InlineData(1, 3, 2, 2, true)]   // earlier start
+    [InlineData(1, 2, 1, 3, true)]   // same start, earlier end
+    [InlineData(1, 3, 1, 3, false)]  // equal
+    [InlineData(2, 2, 1, 9, false)]  // later start
+    public void ComparisonOperators_FollowCompareTo(int aStart, int aEnd, int bStart, int bEnd, bool aBeforeB)
+    {
+        var a = new VerseRange(aStart, aEnd);
+        var b = new VerseRange(bStart, bEnd);
+        var equal = a == b;
+
+        (a < b).Should().Be(aBeforeB);
+        (a <= b).Should().Be(aBeforeB || equal);
+        (a > b).Should().Be(!aBeforeB && !equal);
+        (a >= b).Should().Be(!aBeforeB);
+    }
 }

@@ -22,4 +22,16 @@ public readonly record struct VerseRange(int Start, int End) : IComparable<Verse
         int byStart = Start.CompareTo(other.Start);
         return byStart != 0 ? byStart : End.CompareTo(other.End);
     }
+
+    /// <summary>Returns <see langword="true"/> if <paramref name="left"/> sorts before <paramref name="right"/>.</summary>
+    public static bool operator <(VerseRange left, VerseRange right) => left.CompareTo(right) < 0;
+
+    /// <summary>Returns <see langword="true"/> if <paramref name="left"/> sorts before or equal to <paramref name="right"/>.</summary>
+    public static bool operator <=(VerseRange left, VerseRange right) => left.CompareTo(right) <= 0;
+
+    /// <summary>Returns <see langword="true"/> if <paramref name="left"/> sorts after <paramref name="right"/>.</summary>
+    public static bool operator >(VerseRange left, VerseRange right) => left.CompareTo(right) > 0;
+
+    /// <summary>Returns <see langword="true"/> if <paramref name="left"/> sorts after or equal to <paramref name="right"/>.</summary>
+    public static bool operator >=(VerseRange left, VerseRange right) => left.CompareTo(right) >= 0;
 }

@@ -16,6 +16,8 @@
     <!-- Build quality -->
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <GenerateSBOM>true</GenerateSBOM>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
 
     <!-- Source link / deterministic builds -->
     <PublishRepositoryUrl>true</PublishRepositoryUrl>

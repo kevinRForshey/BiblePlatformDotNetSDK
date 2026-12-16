@@ -6,6 +6,26 @@ git tags (see `README.md` — "Versioning & Releases").
 
 ## [Unreleased]
 
+### Added
+- `OAuthTokenResponse.IsExpired(TimeProvider, int)` overload and an
+  `AuthSessionService(ITokenProvider, TimeProvider)` constructor, so token expiry can be judged
+  against an injected clock. The existing overloads use `TimeProvider.System` and are unchanged.
+- `AddBibleApiClients` and `AddBibleComponents` register `TimeProvider.System` (with `TryAdd`, so an
+  app's own `TimeProvider` registration wins). The OAuth bearer handler, outbound rate limiter and
+  `AuthSessionService` use it.
+- Each library package now embeds an SPDX 2.2 software bill of materials
+  (`_manifest/spdx_2.2/manifest.spdx.json`).
+
+### Changed
+- The outbound rate limiter is now an internal `TimeProvider`-driven token bucket instead of
+  `System.Threading.RateLimiting.TokenBucketRateLimiter`, whose refill timer cannot be faked. Burst
+  size, refill rate, queue limit, oldest-first queueing and cancellation behave as before. Its tests
+  advance a fake clock instead of sleeping, removing the flaky-timing class of failure fixed in #39.
+
+### Build
+- CodeQL code scanning (C# and workflow files) on pushes, PRs and weekly.
+- Mutation testing (Stryker.NET) in CI with an enforced minimum score per library.
+
 ## [0.2.0] - 2026-12-15
 
 ### Added

@@ -16,14 +16,14 @@ public sealed record PassageRequestOptions
     /// <see langword="true"/> if section headings are included; otherwise, <see langword="false"/>.
     /// Only applies to <see cref="PassageFormat.Html"/>. The default is <see langword="false"/>.
     /// </value>
-    public bool IncludeHeadings { get; init; } = false;
+    public bool IncludeHeadings { get; init; }
 
     /// <summary>Gets a value that indicates whether footnotes are included in the response.</summary>
     /// <value>
     /// <see langword="true"/> if footnotes are included; otherwise, <see langword="false"/>.
     /// Only applies to <see cref="PassageFormat.Html"/>. The default is <see langword="false"/>.
     /// </value>
-    public bool IncludeNotes { get; init; } = false;
+    public bool IncludeNotes { get; init; }
 
     /// <summary>A shared instance representing the default text-only options.</summary>
     public static readonly PassageRequestOptions Default = new();

@@ -51,3 +51,15 @@ dotnet_diagnostic.YVP0001.severity = none
 
 [PlatformTestApp/Auth/SessionTokenProvider.cs]
 dotnet_diagnostic.YVP0001.severity = none
+
+# Library code analysis (AnalysisLevel=latest-recommended, warnings are errors). Rules relaxed here,
+# with reasons; everything else in the recommended set is enforced.
+[*.cs]
+# CA1716: fixing it means renaming public API (Optional<T>, a parameter named "end"), which package
+# validation rejects outside a major version. The SDK is consumed from C#, where neither is reserved.
+dotnet_diagnostic.CA1716.severity = none
+# CA1848/CA1873: source-generated LoggerMessage delegates. ~120 log call sites, nearly all on
+# error/debug paths rather than per-request hot paths; tracked as a follow-up instead of one
+# mechanical rewrite. Left visible in the IDE as suggestions.
+dotnet_diagnostic.CA1848.severity = suggestion
+dotnet_diagnostic.CA1873.severity = suggestion

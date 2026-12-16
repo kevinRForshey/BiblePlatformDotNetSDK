@@ -4,6 +4,7 @@ using Platform.API.Exceptions;
 using Platform.API.Http;
 using Platform.API.Models;
 
+using System.Globalization;
 using System.Text;
 
 namespace Platform.API.Clients;
@@ -91,7 +92,7 @@ internal sealed class LanguageClient(HttpClient httpClient, ILogger<LanguageClie
             AppendParam("page_token", pageToken);
 
         if (pageSize.HasValue)
-            AppendParam("page_size", pageSize.Value.ToString());
+            AppendParam("page_size", pageSize.Value.ToString(CultureInfo.InvariantCulture));
 
         if (country is not null)
             AppendParam("country", country);
