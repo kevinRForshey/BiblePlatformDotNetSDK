@@ -1,0 +1,24 @@
+<Project>
+
+  <!--
+    NuGet package validation against the previous release (see Directory.Build.props).
+
+    The packages are not published to a feed (clone-and-reference only), so there is no baseline to
+    download. Instead CI packs the most recent "v*" tag into a folder, renames each package to
+    "<PackageId>.nupkg", and passes that folder as PackageValidationBaselineDir. Validation then
+    fails `dotnet pack` on any breaking change to a packed library's public API since that release.
+
+    PackageId's SDK default is assigned after this file is imported, so the project name stands in
+    when a project doesn't set PackageId itself (none of the libraries do). When no baseline folder is given, or a package has no baseline (it is new since the
+    last release), validation is off and pack behaves as before.
+  -->
+  <PropertyGroup Condition="'$(PackageValidationBaselineDir)' != '' and '$(IsPackable)' != 'false'">
+    <_BiblePackageBaseline>$([MSBuild]::NormalizePath('$(PackageValidationBaselineDir)', '$([MSBuild]::ValueOrDefault(`$(PackageId)`, `$(MSBuildProjectName)`)).nupkg'))</_BiblePackageBaseline>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(_BiblePackageBaseline)' != '' and Exists('$(_BiblePackageBaseline)')">
+    <EnablePackageValidation>true</EnablePackageValidation>
+    <PackageValidationBaselinePath>$(_BiblePackageBaseline)</PackageValidationBaselinePath>
+  </PropertyGroup>
+
+</Project>

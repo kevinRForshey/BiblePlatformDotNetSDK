@@ -69,10 +69,14 @@ nunit-*.xml
 # Local secrets / environment-specific settings
 appsettings.Development.json
 appsettings.*.local.json
-/.idea/.idea.YouVersionPlatform/.idea
 /Migrate-ToUnofficialPackages.ps1
+
+# IDE and per-user settings (JetBrains Rider, ReSharper)
+/.idea/
+*.DotSettings.user
 
 # Local AI-assistant tool state (machine-local, not project source)
 /.claude/
+/.serena/
 /.tokensave/
 /CLAUDE.md

@@ -4,9 +4,9 @@ name: CI
 # silently skipped every push and PR to it.
 on:
   push:
-    branches: [Main, Development]
+    branches: [Main]
   pull_request:
-    branches: [Main, Development]
+    branches: [Main]
 
 jobs:
   build-and-test:
@@ -23,23 +23,23 @@ jobs:
         shell: bash
 
     steps:
+      # Full history and tags: MinVer derives the package version from the nearest "v*" tag (a
+      # shallow clone has no tags, so every CI build was versioned 0.0.0-alpha), and package
+      # validation packs the last release tag as its baseline.
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-dotnet@v6
         with:
           dotnet-version: '10.x'
 
-      # nuget.config points a local package source ("BibleLocal") at ./packages, which
-      # PlatformTestApp restores BiblePlatform.SDK.Components from. NuGet requires local
-      # source directories to exist at restore time -- even for projects that don't consume
-      # anything from them -- or restore fails with NU1301, so create it before any restore runs.
+      # nuget.config declares a local package source ("BibleLocal") at ./packages for trying the
+      # packed libraries locally. NuGet requires local source directories to exist at restore
+      # time, even when nothing is restored from them, or restore fails with NU1301.
       - name: Create local NuGet feed directory
         run: mkdir -p packages
 
-      # PlatformTestApp consumes BiblePlatform.SDK.Components as a packed NuGet
-      # package (via the "BibleLocal" feed in nuget.config), not a ProjectReference,
-      # so it exercises the real consumer experience. Build and pack the libraries in
-      # dependency order first so that feed is populated before anything restores against it.
       - name: Build libraries
         run: |
           dotnet build Platform.API.Models -c Release
@@ -74,14 +74,23 @@ jobs:
             exit 1
           fi
 
-      - name: Pack libraries to local feed
+      # Package validation: pack the libraries as they were at the last release tag, then pack
+      # the current code against them. Pack fails on any breaking public API change since that
+      # release (removed or changed public members, dropped target frameworks). An intentional
+      # break needs a new major version and an ApiCompat suppression file. See eng/pack-baseline.sh
+      # and Directory.Build.targets.
+      - name: Pack baseline packages from the last release
+        run: eng/pack-baseline.sh "$RUNNER_TEMP/package-baseline"
+
+      - name: Pack libraries and validate against the baseline
         run: |
           mkdir -p packages
-          dotnet pack Platform.API.Models -c Release --no-build -o packages
-          dotnet pack BiblePlatform.UsfmReferences -c Release --no-build -o packages
-          dotnet pack Platform.API -c Release --no-build -o packages
-          dotnet pack Platform.SDK.Services -c Release --no-build -o packages
-          dotnet pack Platform.SDK.Components -c Release --no-build -o packages
+          for project in Platform.API.Models BiblePlatform.UsfmReferences Platform.API Platform.SDK.Services Platform.SDK.Components; do
+            if [ ! -f "$RUNNER_TEMP/package-baseline/$project.nupkg" ]; then
+              echo "::warning::$project has no baseline package from the last release; its API is not validated."
+            fi
+            dotnet pack "$project" -c Release --no-build -o packages -p:PackageValidationBaselineDir="$RUNNER_TEMP/package-baseline"
+          done
 
       - name: Build PlatformTestApp
         run: dotnet build PlatformTestApp -c Release

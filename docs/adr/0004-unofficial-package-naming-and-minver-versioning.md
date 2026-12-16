@@ -48,10 +48,11 @@ cadence independently of the `Platform.*` packages' own release cycle.
 - The four MinVer-versioned packages cannot ship a version that wasn't produced by a corresponding git
   tag — there is no path to accidentally hand-editing a version number that then diverges from the tag
   history.
-- `EnablePackageValidation` is currently disabled repo-wide: it compares a new package against the last
-  published baseline under the *same* `PackageId`, and the prefix-to-suffix rename means no baseline
-  exists yet under the new IDs. It should be re-enabled once the first release under the `.Unofficial`
-  suffix convention is published, pointing `PackageValidationBaselineVersion` at that release.
+- Package validation needs a baseline under the *same* `PackageId`, and the renames meant no baseline
+  existed, so it was disabled. *Update (2026-12-15):* since nothing is published to a feed any more,
+  CI now builds the baseline itself by packing the most recent `v*` tag (`eng/pack-baseline.sh`)
+  and passes it to `Directory.Build.targets`, which turns validation on for each package that has a
+  baseline. `v0.2.0` is the first tag under the current `PackageId`s.
 - `YouVersion.UsfmReferences.Unofficial` versioning independently of the other four means a consumer
   installing multiple packages from this repo cannot assume matching version numbers imply matching
   release dates for that one package.
