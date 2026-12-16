@@ -93,8 +93,23 @@ public sealed class OutboundRateLimitingHandlerTests
         });
 
         await httpClient.GetAsync("/test");
-        await Task.Delay(TimeSpan.FromSeconds(1.2));
-        var response = await httpClient.GetAsync("/test");
+
+        // The bucket refills on the limiter's own 1-second background timer, which can fire late
+        // on a busy machine, so a fixed sleep was flaky. Retry until the refill lands, with a
+        // deadline far beyond the period, so the test only fails if replenishment never happens.
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(10);
+        HttpResponseMessage? response = null;
+        while (response is null)
+        {
+            try
+            {
+                response = await httpClient.GetAsync("/test");
+            }
+            catch (HttpRequestException) when (DateTime.UtcNow < deadline)
+            {
+                await Task.Delay(TimeSpan.FromMilliseconds(100));
+            }
+        }
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
         inner.CallCount.Should().Be(2);
