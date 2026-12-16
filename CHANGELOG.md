@@ -6,6 +6,8 @@ git tags (see `README.md` — "Versioning & Releases").
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-16
+
 ### Added
 - `OAuthTokenResponse.IsExpired(TimeProvider, int)` overload and an
   `AuthSessionService(ITokenProvider, TimeProvider)` constructor, so token expiry can be judged
@@ -15,6 +17,8 @@ git tags (see `README.md` — "Versioning & Releases").
   `AuthSessionService` use it.
 - Each library package now embeds an SPDX 2.2 software bill of materials
   (`_manifest/spdx_2.2/manifest.spdx.json`).
+- `VerseRange` (BiblePlatform.UsfmReferences) has `<`, `<=`, `>` and `>=` operators, consistent
+  with its existing `CompareTo`.
 
 ### Changed
 - All library logging goes through source-generated `[LoggerMessage]` methods instead of
