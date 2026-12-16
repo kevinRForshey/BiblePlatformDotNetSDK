@@ -20,6 +20,7 @@ internal sealed class OAuthBearerTokenHandler : DelegatingHandler
     private readonly IBibleOAuthClient _oAuthClient;
     private readonly BibleOAuthOptions _oAuthOptions;
     private readonly ILogger<OAuthBearerTokenHandler> _logger;
+    private readonly TimeProvider _timeProvider;
 
     // HttpClientFactory caches and reuses a single handler-chain instance (including this
     // handler) across many concurrent requests for the handler-lifetime window (default 2
@@ -34,12 +35,14 @@ internal sealed class OAuthBearerTokenHandler : DelegatingHandler
         ITokenProvider tokenProvider,
         IBibleOAuthClient oAuthClient,
         IOptions<BibleOAuthOptions> oAuthOptions,
-        ILogger<OAuthBearerTokenHandler> logger)
+        ILogger<OAuthBearerTokenHandler> logger,
+        TimeProvider? timeProvider = null)
     {
         _tokenProvider = tokenProvider;
         _oAuthClient = oAuthClient;
         _oAuthOptions = oAuthOptions.Value;
         _logger = logger;
+        _timeProvider = timeProvider ?? TimeProvider.System;
     }
 
     /// <inheritdoc />
@@ -49,7 +52,7 @@ internal sealed class OAuthBearerTokenHandler : DelegatingHandler
     {
         var token = await _tokenProvider.GetTokenAsync(cancellationToken).ConfigureAwait(false);
 
-        if (token is not null && token.IsExpired(_oAuthOptions.OAuthTokenExpiryBufferSeconds))
+        if (token is not null && token.IsExpired(_timeProvider, _oAuthOptions.OAuthTokenExpiryBufferSeconds))
         {
             _logger.LogDebug("OAuth access token expired; attempting transparent refresh.");
             try

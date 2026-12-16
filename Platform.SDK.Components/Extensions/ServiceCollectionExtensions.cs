@@ -27,6 +27,7 @@ public static class ServiceCollectionExtensions
         services.TryAddScoped<IHighlightService, HighlightService>();
         services.TryAddScoped<ISearchService, SearchService>();
         services.TryAddScoped<IBibleReaderStateService, BibleReaderStateService>();
+        services.TryAddSingleton(TimeProvider.System);
         services.TryAddScoped<IAuthSessionService, AuthSessionService>();
 
         return services;

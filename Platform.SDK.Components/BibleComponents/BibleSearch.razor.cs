@@ -166,6 +166,7 @@ namespace Platform.SDK.Components.BibleComponents
             CancelSuggestions();
             _searchCts?.Cancel();
             _searchCts?.Dispose();
+            GC.SuppressFinalize(this);
         }
     }
 }

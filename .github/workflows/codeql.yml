@@ -1,0 +1,61 @@
+name: CodeQL
+
+# Static security analysis of the C# code and of the workflows themselves. Findings appear under
+# the repository's Security > Code scanning tab and as annotations on pull requests.
+on:
+  push:
+    branches: [Main]
+  pull_request:
+    branches: [Main]
+  schedule:
+    # Weekly, so new CodeQL queries are applied to unchanged code too.
+    - cron: '23 5 * * 1'
+
+permissions:
+  contents: read
+
+jobs:
+  analyze:
+    name: analyze (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    permissions:
+      security-events: write
+      contents: read
+      actions: read
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - language: csharp
+            build-mode: manual
+          - language: actions
+            build-mode: none
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - if: matrix.build-mode == 'manual'
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.x'
+
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.build-mode }}
+          queries: security-and-quality
+
+      # A manual build traces exactly the shipped libraries (plus the sample apps that use them),
+      # instead of letting autobuild guess. See ci.yml for why ./packages must exist.
+      - if: matrix.build-mode == 'manual'
+        name: Build
+        run: |
+          mkdir -p packages
+          dotnet build BiblePlatform.slnx -c Release
+
+      - uses: github/codeql-action/analyze@v4
+        with:
+          category: /language:${{ matrix.language }}

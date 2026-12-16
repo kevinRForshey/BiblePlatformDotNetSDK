@@ -27,11 +27,18 @@ reference more than one project in the `Models -> API -> Services -> Components`
 
 | Project | Config | Status |
 |---|---|---|
-| `BiblePlatform.UsfmReferences` | [`BiblePlatform.UsfmReferences.Tests/stryker-config.json`](../BiblePlatform.UsfmReferences.Tests/stryker-config.json) | Runs. Baseline score ~41% — almost entirely `BookCatalog.cs`'s static USFM lookup tables, which are exercised but not asserted on exhaustively. |
-| `Platform.SDK.Services` | [`Platform.SDK.Services.Tests/stryker-config.json`](../Platform.SDK.Services.Tests/stryker-config.json) | Runs. Baseline score ~96%. |
-| `Platform.API` | [`Platform.API.Tests/stryker-config.json`](../Platform.API.Tests/stryker-config.json) | Runs. Baseline score ~48% — concentrated in `BibleOAuthClient.cs`, the caching client decorators, and the rate-limiting handler. |
+| `BiblePlatform.UsfmReferences` | [`BiblePlatform.UsfmReferences.Tests/stryker-config.json`](../BiblePlatform.UsfmReferences.Tests/stryker-config.json) | Runs in CI. Score 98.6% (2026-12-15); fails below 90%. |
+| `Platform.SDK.Services` | [`Platform.SDK.Services.Tests/stryker-config.json`](../Platform.SDK.Services.Tests/stryker-config.json) | Runs in CI. Score 97.4% (2026-12-15); fails below 90%. |
+| `Platform.API` | [`Platform.API.Tests/stryker-config.json`](../Platform.API.Tests/stryker-config.json) | Runs in CI. Score 90.1% (2026-12-15); fails below 85%. |
 | `Platform.SDK.Components` | [`Platform.SDK.Components.Tests/stryker-config.json`](../Platform.SDK.Components.Tests/stryker-config.json) | Does not currently run — Stryker.NET's rollback-on-compile-error step can't handle mutating an overridden Blazor lifecycle method (e.g. `OnParametersSetAsync`) in a `.razor.cs` code-behind partial class, and the whole run aborts with an internal compilation error. This is a known category of issue with Stryker.NET and Razor component code-behind, not something fixable from this repo's side. The config is left in place in case a future Stryker.NET release resolves it. |
 
-Baseline scores above are a snapshot, not an enforced gate (`break` threshold is `0` in every
-config) — treat a low score as a prioritization signal for which tests to strengthen, not a build
-failure.
+## CI gate
+
+[`.github/workflows/mutation.yml`](../.github/workflows/mutation.yml) runs Stryker for the three
+libraries above on every pull request and push to `Main` (about five minutes in total). Each job
+fails when its library's score drops below the `break` threshold in its `stryker-config.json`, and
+uploads the HTML report as a workflow artifact. The job summary shows each score.
+
+Thresholds sit a few points under the measured score, so ordinary churn passes but a change that
+adds untested behavior does not. When a library's score rises and stays up, raise its `break`
+threshold to lock the gain in. Stryker requires `low` to be at least `break`.

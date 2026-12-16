@@ -57,7 +57,7 @@ internal sealed class SearchClient(HttpClient httpClient, ILogger<SearchClient> 
         var sb = new StringBuilder("/v1/search-unified");
         var hasQuery = false;
         AppendValue(sb, ref hasQuery, "query", query);
-        AppendValue(sb, ref hasQuery, "bible_id", bibleId.ToString());
+        AppendValue(sb, ref hasQuery, "bible_id", bibleId.ToString(CultureInfo.InvariantCulture));
         AppendArray(sb, ref hasQuery, "language_ranges[]", languageRanges);
         AppendValue(sb, ref hasQuery, "user_intent", userIntent);
         AppendArray(sb, ref hasQuery, "fields[]", fields);
@@ -112,12 +112,12 @@ internal sealed class SearchClient(HttpClient httpClient, ILogger<SearchClient> 
         var sb = new StringBuilder("/v1/search-verses");
         var hasQuery = false;
         AppendValue(sb, ref hasQuery, "query", query);
-        AppendValue(sb, ref hasQuery, "bible_id", bibleId.ToString());
+        AppendValue(sb, ref hasQuery, "bible_id", bibleId.ToString(CultureInfo.InvariantCulture));
         AppendValue(sb, ref hasQuery, "user_intent", userIntent);
         AppendValue(sb, ref hasQuery, "page_token", pageToken);
 
         if (pageSize.HasValue)
-            AppendValue(sb, ref hasQuery, "page_size", pageSize.Value.ToString());
+            AppendValue(sb, ref hasQuery, "page_size", pageSize.Value.ToString(CultureInfo.InvariantCulture));
 
         logger.LogDebug("Searching verses for query '{Query}' in Bible version {BibleId}.", query, bibleId);
 
@@ -145,11 +145,11 @@ internal sealed class SearchClient(HttpClient httpClient, ILogger<SearchClient> 
         var sb = new StringBuilder("/v1/search-images");
         var hasQuery = false;
         AppendValue(sb, ref hasQuery, "query", query);
-        AppendValue(sb, ref hasQuery, "bible_id", bibleId.ToString());
+        AppendValue(sb, ref hasQuery, "bible_id", bibleId.ToString(CultureInfo.InvariantCulture));
         AppendValue(sb, ref hasQuery, "page_token", pageToken);
 
         if (pageSize.HasValue)
-            AppendValue(sb, ref hasQuery, "page_size", pageSize.Value.ToString());
+            AppendValue(sb, ref hasQuery, "page_size", pageSize.Value.ToString(CultureInfo.InvariantCulture));
 
         logger.LogDebug("Searching images for query '{Query}' in Bible version {BibleId}.", query, bibleId);
 

@@ -9,6 +9,7 @@ using FluentAssertions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Time.Testing;
 using Platform.API.Configuration;
 using Platform.API.Http;
 using Platform.API.Tests.Fakes;
@@ -82,36 +83,88 @@ public sealed class OutboundRateLimitingHandlerTests
     }
 
     [Fact]
-    public async Task SendAsync_AutomaticallyReplenishesTokens_AfterPeriodElapses()
+    public async Task SendAsync_ReplenishesTokens_WhenPeriodElapses()
     {
+        var clock = new FakeTimeProvider();
         var (inner, httpClient) = BuildPipeline(new BibleApiOptions
         {
             AppKey = "key",
             OutboundRequestsPerSecond = 1,
             OutboundBurstSize = 1,
             OutboundQueueLimit = 0
-        });
+        }, clock);
 
         await httpClient.GetAsync("/test");
-
-        // The bucket refills on the limiter's own 1-second background timer, which can fire late
-        // on a busy machine, so a fixed sleep was flaky. Retry until the refill lands, with a
-        // deadline far beyond the period, so the test only fails if replenishment never happens.
-        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(10);
-        HttpResponseMessage? response = null;
-        while (response is null)
-        {
-            try
-            {
-                response = await httpClient.GetAsync("/test");
-            }
-            catch (HttpRequestException) when (DateTime.UtcNow < deadline)
-            {
-                await Task.Delay(TimeSpan.FromMilliseconds(100));
-            }
-        }
+        clock.Advance(TimeSpan.FromSeconds(1));
+        var response = await httpClient.GetAsync("/test");
 
         response.StatusCode.Should().Be(HttpStatusCode.OK);
+        inner.CallCount.Should().Be(2);
+    }
+
+    [Fact]
+    public async Task SendAsync_DoesNotReplenishTokens_BeforePeriodElapses()
+    {
+        var clock = new FakeTimeProvider();
+        var (_, httpClient) = BuildPipeline(new BibleApiOptions
+        {
+            AppKey = "key",
+            OutboundRequestsPerSecond = 1,
+            OutboundBurstSize = 1,
+            OutboundQueueLimit = 0
+        }, clock);
+
+        await httpClient.GetAsync("/test");
+        clock.Advance(TimeSpan.FromMilliseconds(999));
+        var act = () => httpClient.GetAsync("/test");
+
+        await act.Should().ThrowAsync<HttpRequestException>().WithMessage("*rate-limited*");
+    }
+
+    [Fact]
+    public async Task SendAsync_ReplenishesRequestsPerSecondTokens_PerPeriod_UpToBurstSize()
+    {
+        var clock = new FakeTimeProvider();
+        var (inner, httpClient) = BuildPipeline(new BibleApiOptions
+        {
+            AppKey = "key",
+            OutboundRequestsPerSecond = 2,
+            OutboundBurstSize = 3,
+            OutboundQueueLimit = 0
+        }, clock);
+
+        for (var i = 0; i < 3; i++)
+            await httpClient.GetAsync("/test");
+
+        // Two periods add 4 tokens, but the bucket holds at most OutboundBurstSize (3).
+        clock.Advance(TimeSpan.FromSeconds(2));
+        for (var i = 0; i < 3; i++)
+            await httpClient.GetAsync("/test");
+        var act = () => httpClient.GetAsync("/test");
+
+        await act.Should().ThrowAsync<HttpRequestException>();
+        inner.CallCount.Should().Be(6);
+    }
+
+    [Fact]
+    public async Task SendAsync_QueuedRequest_CompletesWhenTokensReplenish()
+    {
+        var clock = new FakeTimeProvider();
+        var (inner, httpClient) = BuildPipeline(new BibleApiOptions
+        {
+            AppKey = "key",
+            OutboundRequestsPerSecond = 1,
+            OutboundBurstSize = 1,
+            OutboundQueueLimit = 1
+        }, clock);
+
+        await httpClient.GetAsync("/test");
+        var queued = httpClient.GetAsync("/test");
+        queued.IsCompleted.Should().BeFalse();
+
+        clock.Advance(TimeSpan.FromSeconds(1));
+
+        (await queued).StatusCode.Should().Be(HttpStatusCode.OK);
         inner.CallCount.Should().Be(2);
     }
 
@@ -240,12 +293,15 @@ public sealed class OutboundRateLimitingHandlerTests
         inner.Disposed.Should().BeTrue();
     }
 
-    private static (CapturingHandler inner, HttpClient httpClient) BuildPipeline(BibleApiOptions options)
+    private static (CapturingHandler inner, HttpClient httpClient) BuildPipeline(
+        BibleApiOptions options,
+        TimeProvider? timeProvider = null)
     {
         var inner = new CapturingHandler();
         var limiter = new OutboundRateLimitingHandler(
             Options.Create(options),
-            NullLogger<OutboundRateLimitingHandler>.Instance)
+            NullLogger<OutboundRateLimitingHandler>.Instance,
+            timeProvider ?? new FakeTimeProvider())
         {
             InnerHandler = inner
         };

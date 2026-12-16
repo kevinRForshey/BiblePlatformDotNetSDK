@@ -1,4 +1,5 @@
 using FluentAssertions;
+using Microsoft.Extensions.Time.Testing;
 using Moq;
 using Platform.API.OAuth;
 using Xunit;
@@ -68,5 +69,31 @@ public sealed class AuthSessionServiceTests
         await sut.GetCurrentSessionAsync(cts.Token);
 
         tokenProvider.Verify(t => t.GetTokenAsync(cts.Token), Times.Once);
+    }
+
+    [Fact]
+    public async Task GetCurrentSessionAsync_SignsOut_WhenTheInjectedClockPassesExpiry()
+    {
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero));
+        var tokenProvider = new Mock<ITokenProvider>();
+        tokenProvider.Setup(t => t.GetTokenAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(MakeToken(3600, clock.GetUtcNow()));
+        var sut = new AuthSessionService(tokenProvider.Object, clock);
+
+        (await sut.GetCurrentSessionAsync()).IsSignedIn.Should().BeTrue();
+
+        // Default 60s buffer: the session ends at (expiry - 60s).
+        clock.Advance(TimeSpan.FromSeconds(3600 - 60));
+
+        (await sut.GetCurrentSessionAsync()).Should().Be(AuthSession.SignedOut);
+    }
+
+    [Fact]
+    public void Ctor_ThrowsOnNullArguments()
+    {
+        var tokenProvider = Mock.Of<ITokenProvider>();
+
+        ((Action)(() => new AuthSessionService(null!))).Should().Throw<ArgumentNullException>().WithParameterName("tokenProvider");
+        ((Action)(() => new AuthSessionService(tokenProvider, null!))).Should().Throw<ArgumentNullException>().WithParameterName("timeProvider");
     }
 }

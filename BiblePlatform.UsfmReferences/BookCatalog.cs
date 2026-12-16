@@ -192,9 +192,9 @@ public static class BookCatalog
             ["i"] = 1, ["ii"] = 2, ["iii"] = 3,
         };
 
-    private static IReadOnlyDictionary<int, string> Two(string first, string second) =>
+    private static Dictionary<int, string> Two(string first, string second) =>
         new Dictionary<int, string> { [1] = first, [2] = second };
 
-    private static IReadOnlyDictionary<int, string> Three(string first, string second, string third) =>
+    private static Dictionary<int, string> Three(string first, string second, string third) =>
         new Dictionary<int, string> { [1] = first, [2] = second, [3] = third };
 }

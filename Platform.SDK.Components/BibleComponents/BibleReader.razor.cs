@@ -175,6 +175,7 @@ namespace Platform.SDK.Components.BibleComponents
             State.OnStateChanged -= OnStateChangedHandler;
             _cts?.Cancel();
             _cts?.Dispose();
+            GC.SuppressFinalize(this);
         }
     }
 }

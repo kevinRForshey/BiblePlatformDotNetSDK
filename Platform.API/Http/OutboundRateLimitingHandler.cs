@@ -11,6 +11,10 @@ namespace Platform.API.Http;
 /// <summary>
 /// Applies a per-client token-bucket rate limiter to outbound Platform API requests.
 /// </summary>
+/// <remarks>
+/// The bucket refills on a timer from the injected <see cref="TimeProvider"/> (see
+/// <see cref="TimeProviderTokenBucketRateLimiter"/>), so tests advance a fake clock instead of sleeping.
+/// </remarks>
 internal sealed class OutboundRateLimitingHandler : DelegatingHandler, IDisposable
 {
     private readonly RateLimiter _rateLimiter;
@@ -18,7 +22,8 @@ internal sealed class OutboundRateLimitingHandler : DelegatingHandler, IDisposab
 
     public OutboundRateLimitingHandler(
         IOptions<BibleApiOptions> options,
-        ILogger<OutboundRateLimitingHandler> logger)
+        ILogger<OutboundRateLimitingHandler> logger,
+        TimeProvider? timeProvider = null)
     {
         _logger = logger;
         var value = options.Value;
@@ -32,15 +37,12 @@ internal sealed class OutboundRateLimitingHandler : DelegatingHandler, IDisposab
         if (value.OutboundQueueLimit < 0)
             throw new InvalidOperationException($"{nameof(BibleApiOptions)}.{nameof(BibleApiOptions.OutboundQueueLimit)} cannot be negative.");
 
-        _rateLimiter = new TokenBucketRateLimiter(new TokenBucketRateLimiterOptions
-        {
-            TokenLimit = value.OutboundBurstSize,
-            TokensPerPeriod = value.OutboundRequestsPerSecond,
-            ReplenishmentPeriod = TimeSpan.FromSeconds(1),
-            QueueLimit = value.OutboundQueueLimit,
-            QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
-            AutoReplenishment = true
-        });
+        _rateLimiter = new TimeProviderTokenBucketRateLimiter(
+            tokenLimit: value.OutboundBurstSize,
+            tokensPerPeriod: value.OutboundRequestsPerSecond,
+            replenishmentPeriod: TimeSpan.FromSeconds(1),
+            queueLimit: value.OutboundQueueLimit,
+            timeProvider ?? TimeProvider.System);
     }
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)

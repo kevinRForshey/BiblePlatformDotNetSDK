@@ -1,0 +1,65 @@
+name: Mutation testing
+
+# Stryker.NET mutates each library's code and re-runs its tests; a mutant that no test notices
+# ("survived") is a behavior the tests execute but do not check. Each job fails if the library's
+# mutation score drops below the "break" threshold in its stryker-config.json. See
+# docs/mutation-testing.md. All three take about five minutes in total, so this runs on every PR.
+on:
+  push:
+    branches: [Main]
+  pull_request:
+    branches: [Main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  stryker:
+    name: stryker (${{ matrix.tests }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    strategy:
+      fail-fast: false
+      matrix:
+        tests:
+          - Platform.API.Tests
+          - Platform.SDK.Services.Tests
+          - BiblePlatform.UsfmReferences.Tests
+          # Platform.SDK.Components.Tests is omitted: Stryker.NET cannot yet mutate Razor
+          # code-behind (see docs/mutation-testing.md).
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.x'
+
+      # See ci.yml: nuget.config's local source directory must exist for restore.
+      - name: Create local NuGet feed directory
+        run: mkdir -p packages
+
+      - name: Restore tools
+        run: dotnet tool restore
+
+      - name: Run Stryker
+        working-directory: ${{ matrix.tests }}
+        run: |
+          STATUS=0
+          dotnet stryker 2>&1 | tee stryker.log || STATUS=$?
+          SCORE=$(grep -oE 'final mutation score is [0-9.]+ ?%' stryker.log | grep -oE '[0-9.]+' || echo "?")
+          BREAK=$(jq -r '."stryker-config".thresholds.break' stryker-config.json)
+          echo "### ${{ matrix.tests }}: mutation score ${SCORE}% (minimum ${BREAK}%)" >> "$GITHUB_STEP_SUMMARY"
+          exit "$STATUS"
+
+      - name: Upload mutation report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: mutation-report-${{ matrix.tests }}
+          path: ${{ matrix.tests }}/StrykerOutput/**/reports/
+          if-no-files-found: warn

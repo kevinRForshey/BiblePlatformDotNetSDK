@@ -8,6 +8,7 @@ using FluentAssertions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Time.Testing;
 using Moq;
 using Platform.API.Http;
 using Platform.API.OAuth;
@@ -64,6 +65,32 @@ public sealed class OAuthBearerTokenHandlerTests
     // -------------------------------------------------------------------------
     // Expired token — refresh succeeds
     // -------------------------------------------------------------------------
+
+    [Fact]
+    public async Task SendAsync_RefreshesOnlyOnceTheInjectedClockPassesExpiry()
+    {
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero));
+        var storedToken = new OAuthTokenResponse
+        {
+            AccessToken = "old-access", RefreshToken = "ref-tok",
+            ExpiresIn = 3600, ReceivedAt = clock.GetUtcNow()
+        };
+        var oAuthMock = new Mock<IBibleOAuthClient>();
+        oAuthMock.Setup(c => c.RefreshTokenAsync(It.IsAny<CancellationToken>()))
+                 .ReturnsAsync(new OAuthTokenResponse { AccessToken = "refreshed-access", ExpiresIn = 3600, ReceivedAt = clock.GetUtcNow() });
+        var (inner, httpClient) = BuildPipeline(storedToken, oAuthMock.Object, clock);
+
+        // 60s buffer: still valid one second before (expiry - buffer).
+        clock.Advance(TimeSpan.FromSeconds(3600 - 60 - 1));
+        await httpClient.GetAsync("/test");
+        oAuthMock.Verify(c => c.RefreshTokenAsync(It.IsAny<CancellationToken>()), Times.Never);
+        inner.LastRequest!.Headers.Authorization!.Parameter.Should().Be("old-access");
+
+        clock.Advance(TimeSpan.FromSeconds(1));
+        await httpClient.GetAsync("/test");
+        oAuthMock.Verify(c => c.RefreshTokenAsync(It.IsAny<CancellationToken>()), Times.Once);
+        inner.LastRequest!.Headers.Authorization!.Parameter.Should().Be("refreshed-access");
+    }
 
     [Fact]
     public async Task SendAsync_RefreshesToken_WhenStoredTokenIsExpired()
@@ -273,7 +300,8 @@ public sealed class OAuthBearerTokenHandlerTests
 
     private static (CapturingHandler inner, HttpClient httpClient) BuildPipeline(
         OAuthTokenResponse? storedToken,
-        IBibleOAuthClient? oAuthClient = null)
+        IBibleOAuthClient? oAuthClient = null,
+        TimeProvider? timeProvider = null)
     {
         var tokenProvider = new FakeTokenProvider(storedToken);
         var oAuth = oAuthClient ?? Mock.Of<IBibleOAuthClient>();
@@ -285,7 +313,7 @@ public sealed class OAuthBearerTokenHandlerTests
 
         var inner = new CapturingHandler();
         var sut = new OAuthBearerTokenHandler(tokenProvider, oAuth, apiOptions,
-            NullLogger<OAuthBearerTokenHandler>.Instance)
+            NullLogger<OAuthBearerTokenHandler>.Instance, timeProvider)
         {
             InnerHandler = inner
         };

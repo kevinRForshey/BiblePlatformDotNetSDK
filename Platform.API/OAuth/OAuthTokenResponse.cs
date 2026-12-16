@@ -46,17 +46,29 @@ public sealed record OAuthTokenResponse
     /// Returns <see langword="true"/> if the access token is expired or within
     /// <paramref name="bufferSeconds"/> of expiring.
     /// </summary>
-    public bool IsExpired(int bufferSeconds = 60)
+    public bool IsExpired(int bufferSeconds = 60) => IsExpired(TimeProvider.System, bufferSeconds);
+
+    /// <summary>
+    /// Returns <see langword="true"/> if the access token is expired, or within
+    /// <paramref name="bufferSeconds"/> of expiring, according to <paramref name="timeProvider"/>.
+    /// </summary>
+    /// <param name="timeProvider">The clock to read the current time from.</param>
+    /// <param name="bufferSeconds">How many seconds before actual expiry to treat the token as expired.</param>
+    public bool IsExpired(TimeProvider timeProvider, int bufferSeconds = 60)
     {
+        ArgumentNullException.ThrowIfNull(timeProvider);
+
         if (string.IsNullOrWhiteSpace(AccessToken))
             return true;
 
+        var now = timeProvider.GetUtcNow();
+
         if (ExpiresIn > 0)
-            return DateTimeOffset.UtcNow >= ReceivedAt.AddSeconds(ExpiresIn - bufferSeconds);
+            return now >= ReceivedAt.AddSeconds(ExpiresIn - bufferSeconds);
 
         var exp = JwtHelper.GetLongClaim(IdToken, "exp") ?? JwtHelper.GetLongClaim(AccessToken, "exp");
         if (exp is long unixSeconds)
-            return DateTimeOffset.UtcNow >= DateTimeOffset.FromUnixTimeSeconds(unixSeconds).AddSeconds(-bufferSeconds);
+            return now >= DateTimeOffset.FromUnixTimeSeconds(unixSeconds).AddSeconds(-bufferSeconds);
 
         // Some providers omit explicit expiration in exchange responses.
         return false;

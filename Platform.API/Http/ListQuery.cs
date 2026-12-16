@@ -23,6 +23,8 @@ internal sealed class ListQuery
     /// Validates the paging/field-selection members of a query object. Exceptions name the
     /// <c>query</c> parameter, since the values arrive as properties of a query record.
     /// </summary>
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Usage", "CA2208:Instantiate argument exceptions correctly",
+        Justification = "The values are properties of the caller's query record, so exceptions name that public parameter.")]
     public static void ValidatePaging(string? pageToken, int? pageSize, bool returnAll, IReadOnlyList<string>? fields)
     {
         if (pageToken is not null && string.IsNullOrWhiteSpace(pageToken))

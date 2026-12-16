@@ -21,4 +21,13 @@
     <PackageValidationBaselinePath>$(_BiblePackageBaseline)</PackageValidationBaselinePath>
   </PropertyGroup>
 
+  <!--
+    Software bill of materials: each library that sets GenerateSBOM embeds an SPDX 2.2 manifest of
+    its files and NuGet dependencies in its .nupkg (_manifest/spdx_2.2/manifest.spdx.json) at pack
+    time, so a consumer can audit exactly what a release ships. Build-only dependency.
+  -->
+  <ItemGroup Condition="'$(GenerateSBOM)' == 'true'">
+    <PackageReference Include="Microsoft.Sbom.Targets" PrivateAssets="All" />
+  </ItemGroup>
+
 </Project>

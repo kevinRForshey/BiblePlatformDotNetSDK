@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Components;
 using Platform.API.Models;
@@ -145,7 +146,7 @@ public partial class VerseComponent : ComponentBase
         }
     }
 
-    private static IReadOnlyList<VerseSegment> SplitIntoVerses(string content)
+    private static List<VerseSegment> SplitIntoVerses(string content)
     {
         var flattened = WrapperDivRegex.Replace(content, string.Empty);
         var matches = VerseMarkerRegex.Matches(flattened);
@@ -156,7 +157,7 @@ public partial class VerseComponent : ComponentBase
         {
             var start = matches[i].Index + matches[i].Length;
             var end = i + 1 < matches.Count ? matches[i + 1].Index : flattened.Length;
-            var verseNumber = int.Parse(matches[i].Groups[1].Value);
+            var verseNumber = int.Parse(matches[i].Groups[1].Value, CultureInfo.InvariantCulture);
             segments.Add(new VerseSegment(verseNumber, flattened[start..end]));
         }
 

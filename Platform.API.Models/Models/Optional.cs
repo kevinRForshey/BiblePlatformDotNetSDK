@@ -23,6 +23,8 @@ public readonly record struct Optional<T>
     }
 
     /// <summary>Gets an unset <see cref="Optional{T}"/> (the same as <see langword="default"/>).</summary>
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Design", "CA1000:Do not declare static members on generic types",
+        Justification = "Factory-style member of a generic value type, like Nullable<T>; changing it would break the public API.")]
     public static Optional<T> Unset => default;
 
     /// <summary>Gets a value indicating whether a value (possibly <see langword="null"/>) was set.</summary>

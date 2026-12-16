@@ -388,7 +388,7 @@ internal sealed class BibleOAuthClient : IBibleOAuthClient
         };
     }
 
-    private static IReadOnlyList<string> ExtractPermissions(Dictionary<string, List<string>> parameters, string key)
+    private static List<string> ExtractPermissions(Dictionary<string, List<string>> parameters, string key)
         => ExtractPermissionsOrNull(parameters, key) ?? [];
 
     /// <summary>
@@ -398,7 +398,7 @@ internal sealed class BibleOAuthClient : IBibleOAuthClient
     /// "requested and denied" (see <see cref="AuthorizationCallbackResult.GrantedPermissions"/>)
     /// need that distinction preserved.
     /// </summary>
-    private static IReadOnlyList<string>? ExtractPermissionsOrNull(Dictionary<string, List<string>> parameters, string key)
+    private static List<string>? ExtractPermissionsOrNull(Dictionary<string, List<string>> parameters, string key)
     {
         if (!parameters.TryGetValue(key, out var values))
             return null;
