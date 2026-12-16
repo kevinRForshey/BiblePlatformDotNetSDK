@@ -4,6 +4,9 @@ name: Release
 # API against the previous release, and publishes a GitHub release whose notes are the tag's
 # CHANGELOG.md section, with the .nupkg/.snupkg files attached. See README.md "Versioning & Releases".
 #
+# Deliberately no NuGet.org push: the Platform API's license terms do not allow publishing this SDK
+# as a NuGet package. Consumers clone the repo or use the packages attached to the GitHub release.
+#
 # Pull requests that change this workflow or eng/ run it as a dry run: everything except publishing,
 # with the [Unreleased] section as the notes.
 on:
@@ -145,18 +148,3 @@ jobs:
           if [[ "$TAG" == *-* ]]; then PRERELEASE=(--prerelease); fi
           gh release create "$TAG" dist/*.nupkg dist/*.snupkg \
             --verify-tag --title "$TAG" --notes-file "$RUNNER_TEMP/release-notes.md" "${PRERELEASE[@]}"
-
-      # Opt-in: runs only when a NUGET_API_KEY repository secret exists. --skip-duplicate lets a
-      # package whose version did not change (BiblePlatform.UsfmReferences is versioned separately)
-      # pass without failing the release.
-      - name: Push to NuGet.org
-        if: steps.release.outputs.publish == 'true'
-        env:
-          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
-        run: |
-          if [ -z "$NUGET_API_KEY" ]; then
-            echo "No NUGET_API_KEY secret; skipping NuGet.org."
-            exit 0
-          fi
-          dotnet nuget push "dist/*.nupkg" --api-key "$NUGET_API_KEY" \
-            --source https://api.nuget.org/v3/index.json --skip-duplicate

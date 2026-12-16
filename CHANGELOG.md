@@ -6,6 +6,10 @@ git tags (see `README.md` — "Versioning & Releases").
 
 ## [Unreleased]
 
+### Build
+- The release workflow no longer has a NuGet.org push step. The Platform API's license terms do not
+  allow publishing this SDK to NuGet.org; packages are attached to the GitHub release only.
+
 ## [0.3.0] - 2026-12-16
 
 ### Added

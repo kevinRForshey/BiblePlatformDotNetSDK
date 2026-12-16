@@ -138,8 +138,9 @@ The tag runs `.github/workflows/release.yml`, which:
 - checks the packages carry the tag's version;
 - publishes a GitHub release with that `CHANGELOG.md` section as its notes and the `.nupkg`/`.snupkg` files attached.
 
-A tag with a suffix (`v0.3.0-rc.1`) becomes a pre-release. Pushing to NuGet.org is opt-in: it runs
-only when a `NUGET_API_KEY` repository secret exists.
+A tag with a suffix (`v0.3.0-rc.1`) becomes a pre-release. The workflow never pushes to NuGet.org:
+the Platform API's license terms do not allow publishing this SDK there, so the GitHub release is
+the only place the packages are published.
 
 Pushed tags are also the API-compatibility baseline. CI packs the libraries as they were at the
 most recent `v*` tag (`eng/pack-baseline.sh`) and runs NuGet package validation against them, so
