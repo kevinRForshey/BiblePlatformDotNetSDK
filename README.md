@@ -13,6 +13,7 @@
 # Bible Platform SDK for .NET
 
 [![CI](https://github.com/kevinRForshey/BiblePlatformDotNetSDK/actions/workflows/ci.yml/badge.svg)](https://github.com/kevinRForshey/BiblePlatformDotNetSDK/actions/workflows/ci.yml)
+[![Docs](https://img.shields.io/badge/docs-API%20reference-blue.svg)](https://kevinrforshey.github.io/BiblePlatformDotNetSDK/)
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
 
 An unofficial .NET SDK for the [Platform REST API](https://developers.youversion.com) —
@@ -108,18 +109,37 @@ For the full Blazor UI layer (pickers, reader, highlighting) add `BiblePlatform.
 instead — it pulls in `Services` and `API` transitively. See `Platform.API/README.md` for OAuth setup
 and `Platform.SDK.Components/README.md` for the component walkthrough.
 
+## Documentation
+
+The [documentation site](https://kevinrforshey.github.io/BiblePlatformDotNetSDK/) has the guides in
+`docs/` and an API reference generated from the XML doc comments. It is rebuilt and published from
+`Main` by `.github/workflows/docs.yml`. To build it locally (output in `docs/_site`):
+
+```bash
+dotnet tool restore && eng/build-docs.sh
+```
+
 ## Versioning & Releases
 
 Version numbers are derived automatically from git tags via [MinVer](https://github.com/adamralph/minver)
 (`Directory.Build.props`) — there is no hand-edited version number to keep in sync across five
 projects. Untagged commits build as `X.Y.(Z+1)-alpha.0.N` prereleases automatically.
 
-To cut a release, move the `[Unreleased]` entries in `CHANGELOG.md` under a new version heading,
-merge that to `Main`, then tag the merge commit and push the tag:
+To cut a release, move the `[Unreleased]` entries in `CHANGELOG.md` under a new
+`## [0.3.0] - YYYY-MM-DD` heading, merge that to `Main`, then tag the merge commit and push the tag:
 
 ```bash
 git tag v0.3.0 && git push origin v0.3.0
 ```
+
+The tag runs `.github/workflows/release.yml`, which:
+- refuses a tag that is not on `Main` or has no matching `CHANGELOG.md` section;
+- builds and tests that commit, and packs the libraries with package validation against the previous release;
+- checks the packages carry the tag's version;
+- publishes a GitHub release with that `CHANGELOG.md` section as its notes and the `.nupkg`/`.snupkg` files attached.
+
+A tag with a suffix (`v0.3.0-rc.1`) becomes a pre-release. Pushing to NuGet.org is opt-in: it runs
+only when a `NUGET_API_KEY` repository secret exists.
 
 Pushed tags are also the API-compatibility baseline. CI packs the libraries as they were at the
 most recent `v*` tag (`eng/pack-baseline.sh`) and runs NuGet package validation against them, so

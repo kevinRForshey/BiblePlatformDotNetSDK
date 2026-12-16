@@ -1,0 +1,61 @@
+name: Docs
+
+# Builds the documentation site (guides in docs/ plus an API reference generated from the XML doc
+# comments) with DocFX and publishes it to GitHub Pages from Main. Pull requests build it in strict
+# mode, so a broken link or <see cref> fails the PR. See eng/build-docs.sh.
+on:
+  push:
+    branches: [Main]
+  pull_request:
+    branches: [Main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One Pages deployment at a time; a newer push supersedes a queued one.
+concurrency:
+  group: docs-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.x'
+
+      # See ci.yml: nuget.config's local source directory must exist for restore.
+      - name: Create local NuGet feed directory
+        run: mkdir -p packages
+
+      - name: Restore tools
+        run: dotnet tool restore
+
+      - name: Build site
+        run: eng/build-docs.sh --strict
+
+      - if: github.event_name != 'pull_request'
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: docs/_site
+
+  deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/Main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

@@ -1,0 +1,14 @@
+- name: Overview
+  href: README.md
+- name: "0001: Layered architecture with enforced dependency boundaries"
+  href: 0001-layered-architecture-with-enforced-boundaries.md
+- name: "0002: Caching as a decorator over HybridCache, not built into the clients"
+  href: 0002-caching-decorator-over-hybridcache.md
+- name: "0003: Client-side token-bucket rate limiting via a DelegatingHandler"
+  href: 0003-client-side-token-bucket-rate-limiting.md
+- name: "0004: \"Unofficial\" package naming and git-tag-derived versioning"
+  href: 0004-unofficial-package-naming-and-minver-versioning.md
+- name: "0005: AuthSession/IAuthSessionService abstraction over raw OAuth tokens"
+  href: 0005-authsession-abstraction-over-raw-oauth-tokens.md
+- name: "0006: No Platform.SDK.Services wrapper for the nine newer API categories"
+  href: 0006-no-services-wrapper-for-newer-categories.md

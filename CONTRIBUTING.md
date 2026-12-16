@@ -47,6 +47,11 @@ weight rather than leaving the reasoning only in a PR description.
   solution-wide — a PR that introduces warnings won't build.
 - Public members should carry XML doc comments (`GenerateDocumentationFile` is on for every
   shipping project).
+- Library code is analyzed at `AnalysisLevel=latest-recommended`; the few rules relaxed repo-wide are
+  listed with reasons in `.editorconfig`.
+- Log through source-generated `[LoggerMessage]` methods (a `private static partial void Log...`
+  next to the class's other members), not `logger.LogDebug(...)` directly; CA1848 enforces it. To log
+  a list, pass `new JoinedLogValue(items)` so it is joined only when the message is written.
 - Match the existing style in the file you're editing rather than introducing a new one.
 
 ## Reporting a security issue

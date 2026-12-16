@@ -14,7 +14,8 @@ the budget before any single request comes back with a `429` to react to.
 
 ## Decision
 
-Apply a per-client token-bucket limiter (`System.Threading.RateLimiting.TokenBucketRateLimiter`) inside
+Apply a per-client token-bucket limiter (originally `System.Threading.RateLimiting.TokenBucketRateLimiter`;
+see the 2026-12 note below) inside
 the SDK itself, as an `OutboundRateLimitingHandler : DelegatingHandler` inserted into every typed
 client's `HttpClient` pipeline (`AddBibleApiClients`). Requests that can't acquire a token within
 the configured queue limit fail fast with an `HttpRequestException` rather than blocking indefinitely or
@@ -35,3 +36,12 @@ for.
 - The handler's own overhead (acquiring/releasing a lease per request) is small but non-zero; it's
   tracked by `Platform.API.Benchmarks/RateLimitingHandlerBenchmarks`, which configures a burst far larger
   than any realistic call volume so the benchmark isolates handler overhead from actual throttling.
+
+## Update (2026-12)
+
+The limiter is now an internal `TimeProviderTokenBucketRateLimiter` with the same semantics (burst
+size, refill rate, queue limit, oldest-first queueing, cancellation). `TokenBucketRateLimiter` reads
+the real system clock even with auto-replenishment off, so its tests had to sleep and were flaky; the
+replacement takes the registered `TimeProvider`, so tests advance a fake clock instead. The decision
+above (a client-side token bucket in a `DelegatingHandler`, configured by `BibleApiOptions`) is
+unchanged.

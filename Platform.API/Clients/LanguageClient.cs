@@ -12,7 +12,7 @@ namespace Platform.API.Clients;
 /// <summary>
 /// Default implementation of <see cref="ILanguageClient"/>.
 /// </summary>
-internal sealed class LanguageClient(HttpClient httpClient, ILogger<LanguageClient> logger) : ILanguageClient
+internal sealed partial class LanguageClient(HttpClient httpClient, ILogger<LanguageClient> logger) : ILanguageClient
 {
     /// <inheritdoc />
     public async Task<PagedResult<Language>> GetLanguagesAsync(
@@ -33,14 +33,14 @@ internal sealed class LanguageClient(HttpClient httpClient, ILogger<LanguageClie
             throw new ArgumentException("Country cannot be empty or whitespace.", nameof(country));
 
         var url = BuildLanguagesUrl(pageToken, pageSize, country, biblesAvailable);
-        logger.LogDebug("Fetching languages (pageToken={PageToken}, country={Country}).", pageToken, country);
+        LogFetchingLanguagesPageTokenCountry(logger, pageToken, country);
 
         var result = await ApiRequestHelper.GetJsonAsync<PagedResult<Language>>(
                 httpClient, url, logger, cancellationToken, request => ApplyAcceptLanguage(request, acceptLanguage))
             .ConfigureAwait(false);
 
         var list = result ?? new PagedResult<Language>();
-        logger.LogDebug("Fetched {Count} language(s) from API.", list.Data.Count);
+        LogFetchedLanguageCount(logger, list.Data.Count);
         return list;
     }
 
@@ -53,7 +53,7 @@ internal sealed class LanguageClient(HttpClient httpClient, ILogger<LanguageClie
         if (string.IsNullOrWhiteSpace(languageId))
             throw new ArgumentException("Language id is required.", nameof(languageId));
 
-        logger.LogDebug("Fetching language {LanguageId}.", languageId);
+        LogFetchingLanguage(logger, languageId);
 
         var result = await ApiRequestHelper.GetJsonAsync<Language>(
                 httpClient, $"/v1/languages/{languageId}", logger, cancellationToken, request => ApplyAcceptLanguage(request, acceptLanguage))
@@ -62,7 +62,7 @@ internal sealed class LanguageClient(HttpClient httpClient, ILogger<LanguageClie
         var language = result ?? throw new BibleEmptyResponseException(
             $"Language '{languageId}' was not found or returned an empty response.");
 
-        logger.LogDebug("Fetched language {LanguageId}.", languageId);
+        LogFetchedLanguage(logger, languageId);
         return language;
     }
 
@@ -102,4 +102,16 @@ internal sealed class LanguageClient(HttpClient httpClient, ILogger<LanguageClie
 
         return sb.ToString();
     }
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Fetching languages (pageToken={PageToken}, country={Country}).")]
+    private static partial void LogFetchingLanguagesPageTokenCountry(ILogger logger, string? pageToken, string? country);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Fetched {Count} language(s) from API.")]
+    private static partial void LogFetchedLanguageCount(ILogger logger, int count);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Fetching language {LanguageId}.")]
+    private static partial void LogFetchingLanguage(ILogger logger, string languageId);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Fetched language {LanguageId}.")]
+    private static partial void LogFetchedLanguage(ILogger logger, string languageId);
 }

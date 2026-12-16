@@ -15,7 +15,7 @@ namespace Platform.API.Http;
 /// The bucket refills on a timer from the injected <see cref="TimeProvider"/> (see
 /// <see cref="TimeProviderTokenBucketRateLimiter"/>), so tests advance a fake clock instead of sleeping.
 /// </remarks>
-internal sealed class OutboundRateLimitingHandler : DelegatingHandler, IDisposable
+internal sealed partial class OutboundRateLimitingHandler : DelegatingHandler, IDisposable
 {
     private readonly RateLimiter _rateLimiter;
     private readonly ILogger<OutboundRateLimitingHandler> _logger;
@@ -50,7 +50,7 @@ internal sealed class OutboundRateLimitingHandler : DelegatingHandler, IDisposab
         using var lease = await _rateLimiter.AcquireAsync(1, cancellationToken).ConfigureAwait(false);
         if (!lease.IsAcquired)
         {
-            _logger.LogWarning("Outbound request rate-limited locally: {Method} {RequestUri}", request.Method, request.RequestUri);
+            LogOutboundRequestRateLimitedLocally(_logger, request.Method, request.RequestUri);
             throw new HttpRequestException("Outbound request rate-limited locally by the SDK token bucket.");
         }
 
@@ -64,6 +64,7 @@ internal sealed class OutboundRateLimitingHandler : DelegatingHandler, IDisposab
 
         base.Dispose(disposing);
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Outbound request rate-limited locally: {Method} {RequestUri}")]
+    private static partial void LogOutboundRequestRateLimitedLocally(ILogger logger, HttpMethod method, Uri? requestUri);
 }
-
-

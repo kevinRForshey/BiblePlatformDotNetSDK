@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging;
 
 using Platform.API.Exceptions;
 using Platform.API.Http;
+using Platform.API.Logging;
 using Platform.API.Models;
 
 using System.Text;
@@ -11,7 +12,7 @@ namespace Platform.API.Clients;
 /// <summary>
 /// Default implementation of <see cref="IBibleClient"/>.
 /// </summary>
-internal sealed class BibleClient(HttpClient httpClient, ILogger<BibleClient> logger) : IBibleClient
+internal sealed partial class BibleClient(HttpClient httpClient, ILogger<BibleClient> logger) : IBibleClient
 {
     /// <inheritdoc />
     public async Task<PagedResult<BibleVersionSummary>> GetVersionsAsync(
@@ -30,13 +31,13 @@ internal sealed class BibleClient(HttpClient httpClient, ILogger<BibleClient> lo
             throw new ArgumentOutOfRangeException(nameof(pageSize), pageSize, "Page size must be greater than zero.");
 
         var url = BuildVersionsUrl(languageRange, pageToken, pageSize);
-        logger.LogDebug("Fetching Bible versions for language range '{LanguageRange}' (pageToken={PageToken}).", languageRange, pageToken);
+        LogFetchingBibleVersionsLanguageRange(logger, languageRange, pageToken);
 
         var result = await ApiRequestHelper.GetJsonAsync<PagedResult<BibleVersionSummary>>(httpClient, url, logger, cancellationToken)
             .ConfigureAwait(false);
 
         var list = result ?? new PagedResult<BibleVersionSummary>();
-        logger.LogDebug("Fetched {Count} Bible version(s) from API.", list.Data.Count);
+        LogFetchedBibleVersionCount(logger, list.Data.Count);
         return list;
     }
 
@@ -65,15 +66,13 @@ internal sealed class BibleClient(HttpClient httpClient, ILogger<BibleClient> lo
             .AddPaging(query.Fields, query.PageToken, query.PageSize, query.ReturnAll)
             .ToString();
 
-        logger.LogDebug(
-            "Fetching Bible versions for language ranges '{LanguageRanges}' (pageToken={PageToken}).",
-            string.Join(",", query.LanguageRanges), query.PageToken);
+        LogFetchingBibleVersionsLanguageRanges(logger, new JoinedLogValue(query.LanguageRanges, ","), query.PageToken);
 
         var result = await ApiRequestHelper.GetJsonAsync<PagedResult<BibleVersionSummary>>(httpClient, url, logger, cancellationToken)
             .ConfigureAwait(false);
 
         var list = result ?? new PagedResult<BibleVersionSummary>();
-        logger.LogDebug("Fetched {Count} Bible version(s) from API.", list.Data.Count);
+        LogFetchedBibleVersionCount(logger, list.Data.Count);
         return list;
     }
 
@@ -83,7 +82,7 @@ internal sealed class BibleClient(HttpClient httpClient, ILogger<BibleClient> lo
         if (versionId <= 0)
             throw new ArgumentOutOfRangeException(nameof(versionId), versionId, "Version id must be greater than zero.");
 
-        logger.LogDebug("Fetching Bible version {VersionId}.", versionId);
+        LogFetchingBibleVersion(logger, versionId);
 
         var result = await ApiRequestHelper.GetJsonAsync<BibleVersion>(httpClient, $"/v1/bibles/{versionId}", logger, cancellationToken)
             .ConfigureAwait(false);
@@ -91,7 +90,7 @@ internal sealed class BibleClient(HttpClient httpClient, ILogger<BibleClient> lo
         var version = result ?? throw new BibleEmptyResponseException(
             $"Bible version {versionId} was not found or returned an empty response.");
 
-        logger.LogDebug("Fetched Bible version {VersionId} ({Abbreviation}).", versionId, version.Abbreviation);
+        LogFetchedBibleVersion(logger, versionId, version.Abbreviation);
         return version;
     }
 
@@ -101,7 +100,7 @@ internal sealed class BibleClient(HttpClient httpClient, ILogger<BibleClient> lo
         if (versionId <= 0)
             throw new ArgumentOutOfRangeException(nameof(versionId), versionId, "Version id must be greater than zero.");
 
-        logger.LogDebug("Fetching index for Bible version {VersionId}.", versionId);
+        LogFetchingIndexBibleVersion(logger, versionId);
 
         var result = await ApiRequestHelper.GetJsonAsync<BibleIndex>(httpClient, $"/v1/bibles/{versionId}/index", logger, cancellationToken)
             .ConfigureAwait(false);
@@ -109,7 +108,7 @@ internal sealed class BibleClient(HttpClient httpClient, ILogger<BibleClient> lo
         var index = result ?? throw new BibleEmptyResponseException(
             $"The index for Bible version {versionId} was not found or returned an empty response.");
 
-        logger.LogDebug("Fetched index for Bible version {VersionId} with {Count} book(s).", versionId, index.Books.Count);
+        LogFetchedIndexBibleVersionBookCount(logger, versionId, index.Books.Count);
         return index;
     }
 
@@ -119,12 +118,12 @@ internal sealed class BibleClient(HttpClient httpClient, ILogger<BibleClient> lo
         if (versionId <= 0)
             throw new ArgumentOutOfRangeException(nameof(versionId), versionId, "Version id must be greater than zero.");
 
-        logger.LogDebug("Fetching books for Bible version {VersionId}.", versionId);
+        LogFetchingBooksBibleVersion(logger, versionId);
 
         var index = await GetIndexAsync(versionId, cancellationToken).ConfigureAwait(false);
         var books = BibleIndexMapper.BuildBooks(index);
 
-        logger.LogDebug("Fetched {Count} book(s) for Bible version {VersionId}.", books.Count, versionId);
+        LogFetchedBookBibleVersionCount(logger, books.Count, versionId);
         return books;
     }
 
@@ -138,13 +137,13 @@ internal sealed class BibleClient(HttpClient httpClient, ILogger<BibleClient> lo
         if (string.IsNullOrWhiteSpace(bookUsfm))
             throw new ArgumentException("Book USFM code is required.", nameof(bookUsfm));
 
-        logger.LogDebug("Fetching chapters for book {BookUsfm} in Bible version {VersionId}.", bookUsfm, versionId);
+        LogFetchingChaptersBookBibleVersion(logger, bookUsfm, versionId);
 
         var index = await GetIndexAsync(versionId, cancellationToken).ConfigureAwait(false);
         var indexBook = BibleIndexMapper.FindBook(index, versionId, bookUsfm);
         var chapters = BibleIndexMapper.BuildChapters(indexBook);
 
-        logger.LogDebug("Fetched {Count} chapter(s) for book {BookUsfm} in Bible version {VersionId}.", chapters.Count, bookUsfm, versionId);
+        LogFetchedChapterBookBibleVersionCount(logger, chapters.Count, bookUsfm, versionId);
         return chapters;
     }
 
@@ -161,7 +160,7 @@ internal sealed class BibleClient(HttpClient httpClient, ILogger<BibleClient> lo
         if (chapterNumber <= 0)
             throw new ArgumentOutOfRangeException(nameof(chapterNumber), chapterNumber, "Chapter number must be greater than zero.");
 
-        logger.LogDebug("Fetching verses for {BookUsfm} {ChapterNumber} in Bible version {VersionId}.", bookUsfm, chapterNumber, versionId);
+        LogFetchingVersesBibleVersion(logger, bookUsfm, chapterNumber, versionId);
 
         var index = await GetIndexAsync(versionId, cancellationToken).ConfigureAwait(false);
         var indexBook = BibleIndexMapper.FindBook(index, versionId, bookUsfm);
@@ -169,7 +168,7 @@ internal sealed class BibleClient(HttpClient httpClient, ILogger<BibleClient> lo
 
         var verses = BibleIndexMapper.BuildVerses(indexBook, indexChapter);
 
-        logger.LogDebug("Fetched {Count} verse(s) for {BookUsfm} {ChapterNumber} in Bible version {VersionId}.", verses.Count, bookUsfm, chapterNumber, versionId);
+        LogFetchedVerseBibleVersionCount(logger, verses.Count, bookUsfm, chapterNumber, versionId);
         return verses;
     }
 
@@ -196,4 +195,43 @@ internal sealed class BibleClient(HttpClient httpClient, ILogger<BibleClient> lo
 
         return sb.ToString();
     }
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Fetching Bible versions for language range '{LanguageRange}' (pageToken={PageToken}).")]
+    private static partial void LogFetchingBibleVersionsLanguageRange(ILogger logger, string languageRange, string? pageToken);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Fetched {Count} Bible version(s) from API.")]
+    private static partial void LogFetchedBibleVersionCount(ILogger logger, int count);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Fetching Bible versions for language ranges '{LanguageRanges}' (pageToken={PageToken}).")]
+    private static partial void LogFetchingBibleVersionsLanguageRanges(ILogger logger, JoinedLogValue languageRanges, string? pageToken);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Fetching Bible version {VersionId}.")]
+    private static partial void LogFetchingBibleVersion(ILogger logger, int versionId);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Fetched Bible version {VersionId} ({Abbreviation}).")]
+    private static partial void LogFetchedBibleVersion(ILogger logger, int versionId, string abbreviation);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Fetching index for Bible version {VersionId}.")]
+    private static partial void LogFetchingIndexBibleVersion(ILogger logger, int versionId);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Fetched index for Bible version {VersionId} with {Count} book(s).")]
+    private static partial void LogFetchedIndexBibleVersionBookCount(ILogger logger, int versionId, int count);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Fetching books for Bible version {VersionId}.")]
+    private static partial void LogFetchingBooksBibleVersion(ILogger logger, int versionId);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Fetched {Count} book(s) for Bible version {VersionId}.")]
+    private static partial void LogFetchedBookBibleVersionCount(ILogger logger, int count, int versionId);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Fetching chapters for book {BookUsfm} in Bible version {VersionId}.")]
+    private static partial void LogFetchingChaptersBookBibleVersion(ILogger logger, string bookUsfm, int versionId);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Fetched {Count} chapter(s) for book {BookUsfm} in Bible version {VersionId}.")]
+    private static partial void LogFetchedChapterBookBibleVersionCount(ILogger logger, int count, string bookUsfm, int versionId);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Fetching verses for {BookUsfm} {ChapterNumber} in Bible version {VersionId}.")]
+    private static partial void LogFetchingVersesBibleVersion(ILogger logger, string bookUsfm, int chapterNumber, int versionId);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Fetched {Count} verse(s) for {BookUsfm} {ChapterNumber} in Bible version {VersionId}.")]
+    private static partial void LogFetchedVerseBibleVersionCount(ILogger logger, int count, string bookUsfm, int chapterNumber, int versionId);
 }

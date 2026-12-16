@@ -72,7 +72,7 @@ sequenceDiagram
 ```
 
 The **state-only redirect** is the shape most browser-based apps (including the sample
-`PlatformTestApp`) actually receive — see [Step 4](#step-4-handle-the-callback) below for why
+`PlatformTestApp`) actually receive — see [Step 4](#step-4--handle-the-callback) below for why
 there are two shapes and how each is handled.
 
 > **Platform change (2026-07-20/21):** the state-only redirect used to carry identity fields

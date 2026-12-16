@@ -14,7 +14,7 @@ namespace Platform.API.Http;
 /// <c>Authorization: Bearer &lt;token&gt;</c> header.
 /// If the token is expired and a refresh token exists, it is refreshed automatically.
 /// </summary>
-internal sealed class OAuthBearerTokenHandler : DelegatingHandler
+internal sealed partial class OAuthBearerTokenHandler : DelegatingHandler
 {
     private readonly ITokenProvider _tokenProvider;
     private readonly IBibleOAuthClient _oAuthClient;
@@ -54,14 +54,14 @@ internal sealed class OAuthBearerTokenHandler : DelegatingHandler
 
         if (token is not null && token.IsExpired(_timeProvider, _oAuthOptions.OAuthTokenExpiryBufferSeconds))
         {
-            _logger.LogDebug("OAuth access token expired; attempting transparent refresh.");
+            LogOAuthAccessTokenExpiredAttempting(_logger);
             try
             {
                 token = await GetOrStartRefreshAsync().ConfigureAwait(false);
             }
             catch (System.InvalidOperationException ex)
             {
-                _logger.LogWarning(ex, "Token refresh unavailable; proceeding without bearer token.");
+                LogTokenRefreshUnavailableProceedingWithout(_logger, ex);
                 token = null;
             }
         }
@@ -72,7 +72,7 @@ internal sealed class OAuthBearerTokenHandler : DelegatingHandler
         }
         else
         {
-            _logger.LogDebug("No OAuth token stored; request will proceed unauthenticated.");
+            LogNoOAuthTokenStoredRequest(_logger);
         }
 
         return await base.SendAsync(request, cancellationToken).ConfigureAwait(false);
@@ -110,4 +110,13 @@ internal sealed class OAuthBearerTokenHandler : DelegatingHandler
     // returned task (caught by SendAsync) instead of escaping while the lock is held.
     private async Task<OAuthTokenResponse> RefreshAsync() =>
         await _oAuthClient.RefreshTokenAsync(CancellationToken.None).ConfigureAwait(false);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "OAuth access token expired; attempting transparent refresh.")]
+    private static partial void LogOAuthAccessTokenExpiredAttempting(ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Token refresh unavailable; proceeding without bearer token.")]
+    private static partial void LogTokenRefreshUnavailableProceedingWithout(ILogger logger, Exception exception);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "No OAuth token stored; request will proceed unauthenticated.")]
+    private static partial void LogNoOAuthTokenStoredRequest(ILogger logger);
 }

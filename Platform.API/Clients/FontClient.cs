@@ -9,18 +9,18 @@ namespace Platform.API.Clients;
 /// <summary>
 /// Default implementation of <see cref="IFontClient"/>.
 /// </summary>
-internal sealed class FontClient(HttpClient httpClient, ILogger<FontClient> logger) : IFontClient
+internal sealed partial class FontClient(HttpClient httpClient, ILogger<FontClient> logger) : IFontClient
 {
     /// <inheritdoc />
     public async Task<IReadOnlyList<Font>> GetFontsAsync(CancellationToken cancellationToken = default)
     {
-        logger.LogDebug("Fetching font families.");
+        LogFetchingFontFamilies(logger);
 
         var result = await ApiRequestHelper.GetJsonAsync<FontsResponse>(httpClient, "/v1/fonts", logger, cancellationToken)
             .ConfigureAwait(false);
 
         var fonts = result?.Data ?? [];
-        logger.LogDebug("Fetched {Count} font famil(y/ies) from API.", fonts.Count);
+        LogFetchedFontFamilyCount(logger, fonts.Count);
         return fonts;
     }
 
@@ -30,7 +30,7 @@ internal sealed class FontClient(HttpClient httpClient, ILogger<FontClient> logg
         if (fontId <= 0)
             throw new ArgumentOutOfRangeException(nameof(fontId), fontId, "Font id must be greater than zero.");
 
-        logger.LogDebug("Fetching font {FontId}.", fontId);
+        LogFetchingFont(logger, fontId);
 
         var result = await ApiRequestHelper.GetJsonAsync<Font>(httpClient, $"/v1/fonts/{fontId}", logger, cancellationToken)
             .ConfigureAwait(false);
@@ -38,7 +38,7 @@ internal sealed class FontClient(HttpClient httpClient, ILogger<FontClient> logg
         var font = result ?? throw new BibleEmptyResponseException(
             $"Font {fontId} was not found or returned an empty response.");
 
-        logger.LogDebug("Fetched font {FontId} ({Family}).", fontId, font.Family);
+        LogFetchedFont(logger, fontId, font.Family);
         return font;
     }
 
@@ -49,13 +49,31 @@ internal sealed class FontClient(HttpClient httpClient, ILogger<FontClient> logg
             throw new ArgumentOutOfRangeException(nameof(fontId), fontId, "Font id must be greater than zero.");
 
         var url = $"/v1/fonts/{fontId}/stylesheet";
-        logger.LogDebug("Fetching stylesheet for font {FontId}.", fontId);
+        LogFetchingStylesheetFont(logger, fontId);
 
         using var response = await httpClient.GetAsync(url, cancellationToken).ConfigureAwait(false);
         await ApiRequestHelper.EnsureSuccessAsync(response, url, logger, cancellationToken).ConfigureAwait(false);
 
         var css = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-        logger.LogDebug("Fetched stylesheet for font {FontId} ({Length} chars).", fontId, css.Length);
+        LogFetchedStylesheetFontChars(logger, fontId, css.Length);
         return css;
     }
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Fetching font families.")]
+    private static partial void LogFetchingFontFamilies(ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Fetched {Count} font famil(y/ies) from API.")]
+    private static partial void LogFetchedFontFamilyCount(ILogger logger, int count);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Fetching font {FontId}.")]
+    private static partial void LogFetchingFont(ILogger logger, int fontId);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Fetched font {FontId} ({Family}).")]
+    private static partial void LogFetchedFont(ILogger logger, int fontId, string family);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Fetching stylesheet for font {FontId}.")]
+    private static partial void LogFetchingStylesheetFont(ILogger logger, int fontId);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Fetched stylesheet for font {FontId} ({Length} chars).")]
+    private static partial void LogFetchedStylesheetFontChars(ILogger logger, int fontId, int length);
 }

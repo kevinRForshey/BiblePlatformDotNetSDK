@@ -12,13 +12,14 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Platform.API.Configuration;
 using Platform.API.Exceptions;
+using Platform.API.Logging;
 
 namespace Platform.API.OAuth;
 
 /// <summary>
 /// Default implementation of <see cref="IBibleOAuthClient"/>.
 /// </summary>
-internal sealed class BibleOAuthClient : IBibleOAuthClient
+internal sealed partial class BibleOAuthClient : IBibleOAuthClient
 {
     private readonly HttpClient _httpClient;
     private readonly BibleOAuthOptions _options;
@@ -84,7 +85,7 @@ internal sealed class BibleOAuthClient : IBibleOAuthClient
 
         var url = new Uri(_options.AuthorizationEndpoint + query.ToString());
 
-        _logger.LogDebug("Building authorization URL.");
+        LogBuildingAuthorizationUrl(_logger);
         return new AuthorizationRequest { AuthorizationUrl = url, Pkce = pkce };
     }
 
@@ -115,7 +116,7 @@ internal sealed class BibleOAuthClient : IBibleOAuthClient
         if (string.IsNullOrWhiteSpace(codeVerifier))
             throw new ArgumentException("PKCE code verifier is required.", nameof(codeVerifier));
 
-        _logger.LogDebug("Exchanging authorization code for tokens.");
+        LogExchangingAuthorizationCodeTokens(_logger);
 
         var formData = new Dictionary<string, string>
         {
@@ -130,7 +131,7 @@ internal sealed class BibleOAuthClient : IBibleOAuthClient
         var token = await PostTokenRequestAsync(formData, cancellationToken).ConfigureAwait(false);
         await _tokenProvider.StoreTokenAsync(token, cancellationToken).ConfigureAwait(false);
 
-        _logger.LogInformation("Authorization code exchange succeeded. Token expires in {ExpiresIn}s.", token.ExpiresIn);
+        LogAuthorizationCodeExchangeSucceededToken(_logger, token.ExpiresIn);
         return token;
     }
 
@@ -145,7 +146,7 @@ internal sealed class BibleOAuthClient : IBibleOAuthClient
         if (string.IsNullOrWhiteSpace(codeVerifier))
             throw new ArgumentException("PKCE code verifier is required.", nameof(codeVerifier));
 
-        _logger.LogDebug("Replaying state to the auth callback endpoint to obtain an authorization code.");
+        LogReplayingStateAuthCallbackEndpoint(_logger);
 
         var url = $"{_options.AuthCallbackEndpoint}?state={Uri.EscapeDataString(state)}";
         using var request = new HttpRequestMessage(HttpMethod.Get, url);
@@ -157,9 +158,7 @@ internal sealed class BibleOAuthClient : IBibleOAuthClient
         if (response.Headers.Location is null)
         {
             var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-            _logger.LogError(
-                "Auth callback exchange failed with HTTP {StatusCode} {ReasonPhrase} and no Location header. Response body: {Body}",
-                (int)response.StatusCode, response.ReasonPhrase, body);
+            LogAuthCallbackExchangeFailedHttp(_logger, (int)response.StatusCode, response.ReasonPhrase, body);
             throw new BibleApiException(
                 response.StatusCode,
                 $"Auth callback exchange failed with status {(int)response.StatusCode} ({response.ReasonPhrase}) and no redirect to follow.",
@@ -174,7 +173,7 @@ internal sealed class BibleOAuthClient : IBibleOAuthClient
             throw new BibleEmptyResponseException(
                 "The auth callback endpoint's redirect did not include an authorization code.");
 
-        _logger.LogDebug("Auth callback exchange succeeded; redeeming the authorization code.");
+        LogAuthCallbackExchangeSucceededRedeeming(_logger);
         var token = await ExchangeCodeAsync(code, codeVerifier, cancellationToken).ConfigureAwait(false);
 
         return new AuthorizationCallbackResult
@@ -191,12 +190,12 @@ internal sealed class BibleOAuthClient : IBibleOAuthClient
 
         if (existing?.RefreshToken is not { Length: > 0 } refreshToken)
         {
-            _logger.LogWarning("Token refresh requested but no refresh token is stored.");
+            LogTokenRefreshRequestedButNo(_logger);
             throw new InvalidOperationException(
                 "No refresh token is available. The user must sign in again.");
         }
 
-        _logger.LogDebug("Refreshing access token.");
+        LogRefreshingAccessToken(_logger);
 
         var formData = new Dictionary<string, string>
         {
@@ -207,7 +206,7 @@ internal sealed class BibleOAuthClient : IBibleOAuthClient
         var token = await PostTokenRequestAsync(formData, cancellationToken).ConfigureAwait(false);
         await _tokenProvider.StoreTokenAsync(token, cancellationToken).ConfigureAwait(false);
 
-        _logger.LogInformation("Token refresh succeeded. New token expires in {ExpiresIn}s.", token.ExpiresIn);
+        LogTokenRefreshSucceededNewToken(_logger, token.ExpiresIn);
         return token;
     }
 
@@ -215,7 +214,7 @@ internal sealed class BibleOAuthClient : IBibleOAuthClient
     public async Task SignOutAsync(CancellationToken cancellationToken = default)
     {
         await _tokenProvider.ClearTokenAsync(cancellationToken).ConfigureAwait(false);
-        _logger.LogInformation("User signed out; token cleared from provider.");
+        LogUserSignedOutTokenCleared(_logger);
     }
 
     /// <inheritdoc />
@@ -233,7 +232,7 @@ internal sealed class BibleOAuthClient : IBibleOAuthClient
             throw new InvalidOperationException(
                 "No access token is stored. The user must sign in before requesting additional permissions.");
 
-        _logger.LogDebug("Requesting data exchange token for permissions: {Permissions}.", string.Join(", ", permissionList));
+        LogRequestingDataExchangeTokenPermissions(_logger, new JoinedLogValue(permissionList));
 
         var appKey = RequireAppKey();
         var url = $"{_options.DataExchangeEndpoint}/token?x-yvp-app-key={Uri.EscapeDataString(appKey)}";
@@ -246,9 +245,7 @@ internal sealed class BibleOAuthClient : IBibleOAuthClient
         if (!response.IsSuccessStatusCode)
         {
             var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-            _logger.LogError(
-                "Data exchange token request failed with HTTP {StatusCode} {ReasonPhrase}. Response body: {Body}",
-                (int)response.StatusCode, response.ReasonPhrase, body);
+            LogDataExchangeTokenRequestFailed(_logger, (int)response.StatusCode, response.ReasonPhrase, body);
             throw new BibleApiException(
                 response.StatusCode,
                 $"Data exchange token request failed with status {(int)response.StatusCode} ({response.ReasonPhrase}).",
@@ -298,7 +295,7 @@ internal sealed class BibleOAuthClient : IBibleOAuthClient
         if (!string.IsNullOrWhiteSpace(state))
             query.Append("&state=").Append(Uri.EscapeDataString(state));
 
-        _logger.LogDebug("Building direct data exchange URL.");
+        LogBuildingDirectDataExchangeUrl(_logger);
         return new Uri(_options.DataExchangeEndpoint + query.ToString());
     }
 
@@ -319,7 +316,7 @@ internal sealed class BibleOAuthClient : IBibleOAuthClient
 
         var appKey = RequireAppKey();
 
-        _logger.LogDebug("Completing data exchange approval for token.");
+        LogCompletingDataExchangeApprovalToken(_logger);
 
         // No request body: permissions were already fixed when the token was created via
         // RequestPermissionsAsync. A Bearer header is a separate, mutually-exclusive auth path
@@ -333,9 +330,7 @@ internal sealed class BibleOAuthClient : IBibleOAuthClient
         if (response.StatusCode != HttpStatusCode.SeeOther || response.Headers.Location is null)
         {
             var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-            _logger.LogError(
-                "Data exchange completion failed with HTTP {StatusCode} {ReasonPhrase}. Response body: {Body}",
-                (int)response.StatusCode, response.ReasonPhrase, body);
+            LogDataExchangeCompletionFailedHttp(_logger, (int)response.StatusCode, response.ReasonPhrase, body);
             throw new BibleApiException(
                 response.StatusCode,
                 $"Data exchange completion failed with status {(int)response.StatusCode} ({response.ReasonPhrase}).",
@@ -345,7 +340,7 @@ internal sealed class BibleOAuthClient : IBibleOAuthClient
         var location = ResolveLocation(response);
 
         var result = ParseDataExchangeCallback(location);
-        _logger.LogInformation("Data exchange approval completed with status {Status}.", result.Status);
+        LogDataExchangeApprovalCompletedStatus(_logger, result.Status);
         return result;
     }
 
@@ -457,7 +452,7 @@ internal sealed class BibleOAuthClient : IBibleOAuthClient
         if (!response.IsSuccessStatusCode)
         {
             var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
-            _logger.LogError("OAuth token request failed with HTTP {StatusCode} {ReasonPhrase}.", (int)response.StatusCode, response.ReasonPhrase);
+            LogOAuthTokenRequestFailedHttp(_logger, (int)response.StatusCode, response.ReasonPhrase);
             throw new BibleApiException(
                 response.StatusCode,
                 $"OAuth token request failed with status {(int)response.StatusCode} ({response.ReasonPhrase}).",
@@ -493,4 +488,55 @@ internal sealed class BibleOAuthClient : IBibleOAuthClient
             .TrimEnd('=')
             .Replace('+', '-')
             .Replace('/', '_');
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Building authorization URL.")]
+    private static partial void LogBuildingAuthorizationUrl(ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Exchanging authorization code for tokens.")]
+    private static partial void LogExchangingAuthorizationCodeTokens(ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Authorization code exchange succeeded. Token expires in {ExpiresIn}s.")]
+    private static partial void LogAuthorizationCodeExchangeSucceededToken(ILogger logger, int expiresIn);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Replaying state to the auth callback endpoint to obtain an authorization code.")]
+    private static partial void LogReplayingStateAuthCallbackEndpoint(ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Auth callback exchange failed with HTTP {StatusCode} {ReasonPhrase} and no Location header. Response body: {Body}")]
+    private static partial void LogAuthCallbackExchangeFailedHttp(ILogger logger, int statusCode, string? reasonPhrase, string body);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Auth callback exchange succeeded; redeeming the authorization code.")]
+    private static partial void LogAuthCallbackExchangeSucceededRedeeming(ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Token refresh requested but no refresh token is stored.")]
+    private static partial void LogTokenRefreshRequestedButNo(ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Refreshing access token.")]
+    private static partial void LogRefreshingAccessToken(ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Token refresh succeeded. New token expires in {ExpiresIn}s.")]
+    private static partial void LogTokenRefreshSucceededNewToken(ILogger logger, int expiresIn);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "User signed out; token cleared from provider.")]
+    private static partial void LogUserSignedOutTokenCleared(ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Requesting data exchange token for permissions: {Permissions}.")]
+    private static partial void LogRequestingDataExchangeTokenPermissions(ILogger logger, JoinedLogValue permissions);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Data exchange token request failed with HTTP {StatusCode} {ReasonPhrase}. Response body: {Body}")]
+    private static partial void LogDataExchangeTokenRequestFailed(ILogger logger, int statusCode, string? reasonPhrase, string body);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Building direct data exchange URL.")]
+    private static partial void LogBuildingDirectDataExchangeUrl(ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Completing data exchange approval for token.")]
+    private static partial void LogCompletingDataExchangeApprovalToken(ILogger logger);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "Data exchange completion failed with HTTP {StatusCode} {ReasonPhrase}. Response body: {Body}")]
+    private static partial void LogDataExchangeCompletionFailedHttp(ILogger logger, int statusCode, string? reasonPhrase, string body);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Data exchange approval completed with status {Status}.")]
+    private static partial void LogDataExchangeApprovalCompletedStatus(ILogger logger, DataExchangeStatus status);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "OAuth token request failed with HTTP {StatusCode} {ReasonPhrase}.")]
+    private static partial void LogOAuthTokenRequestFailedHttp(ILogger logger, int statusCode, string? reasonPhrase);
 }

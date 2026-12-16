@@ -95,7 +95,7 @@ namespace Platform.SDK.Components.BibleComponents
             {
                 // Swallowed on purpose (suggestions are optional), but logged so a broken
                 // endpoint or misconfiguration is visible instead of silently empty.
-                Logger.LogWarning(ex, "Loading search suggestions failed for query '{Query}'.", query);
+                LogLoadingSearchSuggestionsFailedQuery(Logger, ex, query);
                 _suggestions = [];
             }
         }
@@ -168,5 +168,8 @@ namespace Platform.SDK.Components.BibleComponents
             _searchCts?.Dispose();
             GC.SuppressFinalize(this);
         }
+
+        [LoggerMessage(Level = LogLevel.Warning, Message = "Loading search suggestions failed for query '{Query}'.")]
+        private static partial void LogLoadingSearchSuggestionsFailedQuery(ILogger logger, Exception exception, string? query);
     }
 }
